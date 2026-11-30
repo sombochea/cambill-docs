@@ -7,7 +7,7 @@ description: "@cubis/cambill: typed, zero dependencies, retries and idempotency 
 npm install @cubis/cambill
 ```
 
-Node 20+, Bun, Deno and Workers. The client is server only, because the key is a secret.
+Node 20+, Bun, Deno and Workers. The client is server only, because the key is a secret. The KHQR helpers and the browser components take no key.
 
 ## What to import
 
@@ -19,6 +19,7 @@ Node 20+, Bun, Deno and Workers. The client is server only, because the key is a
 | `@cubis/cambill/tanstack-start` | The same for TanStack Start server routes. |
 | `@cubis/cambill/server` | The same on plain `Request` → `Response`, for Hono, Bun, Deno and Workers. |
 | `@cubis/cambill/react`, `/vue`, `/svelte` | The checkout component for the browser. See [Widget](/docs/widget). |
+| `khqrImageUrl`, `renderKhqr` from `@cubis/cambill`; `KhqrCard` (`/react`, `/vue`), `khqrCard` (`/svelte`) | The standard KHQR card for any payload. See [KHQR cards](/docs/khqr). |
 | `@cubis/cambill/widget` | `openCheckout`, without a framework. |
 
 ## The client

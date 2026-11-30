@@ -682,6 +682,23 @@ Invoices the difference for the time left in the current period: for each item t
 
 Returns `201` the subscription, with `pending_update` naming the invoice to be paid.. Errors: `400`, `409`.
 
+## KHQR
+
+### Draw a KHQR card
+
+`GET /v1/khqr`
+
+The standard Bakong KHQR card, as checkout shows it, for any KHQR payload. **No API key**, so the address works as an `<img src>` from any site.
+The merchant, amount and currency are read from the payload. A static KHQR has no amount, and the card shows none.
+120 requests a minute per client address. A card never shows that a payment was made.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `qr_string` | query | string | The KHQR payload, URL-encoded. At most 1024 bytes, with a valid checksum. |
+| `format` | query | `svg` \| `png` | `svg` is 300×450, `png` 600×900. |
+
+Returns `200` the card image. Errors: `400`, `429`.
+
 ## Objects
 
 ### Product
