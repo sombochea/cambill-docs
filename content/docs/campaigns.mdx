@@ -1,0 +1,45 @@
+---
+title: "Campaigns"
+description: "Public pages where fans, donors and sponsors pay what they choose: tip jars, sponsorships and fundraisers."
+status: experimental
+---
+
+**Campaigns** is in the dashboard (it is switched on per business). A campaign is a public page at `https://cambill.cubis.tech/c/<slug>` that you share. A supporter picks one of your suggested amounts or types their own, can leave a name and a message, and pays through the normal CamBill checkout.
+
+## Set one up
+
+1. **Campaigns → New campaign.** Pick a starting point (Blank, Fan support, Donation, Fundraiser or Sponsorship), a title and a currency. A template fills in the story, amounts, goal, layout, button and thank-you, all editable. It starts as a draft, which has no public page.
+2. **Customise it.** Write the story, set a minimum, up to four suggested amounts, an optional goal and end date, and choose the look: a layout (centered, split or minimal), a cover image, a brand colour and theme (your checkout's by default), the button label and a thank-you message. The preview shows a phone or a desktop as you type.
+3. **Publish.** In live mode this needs a verified business, as invoices do: a page that takes money from the public must belong to a known business.
+
+**End** stops contributions and keeps the page with its total. **Archive** takes the page offline. Payments already made are never affected.
+
+## What supporters see
+
+- The amount raised against the goal, and the number of supporters, unless you hide them.
+- The supporter wall: the names and messages of supporters whose payment succeeded. You can hide any message in the dashboard; the payment is unaffected. A supporter who leaves no name shows as Anonymous. Amounts are hidden unless you switch on **Show each supporter's amount**.
+- After paying, the checkout thanks them by name, shows your thank-you message (on the receipt too) and takes them back to your page after 5 seconds, unless they choose to stay.
+- While choosing an amount, the progress bar shows what it would add and the page reacts more warmly to larger amounts.
+- **Live alerts**, if you switch them on (off by default; they need the wall shown): visitors with the page open see a small note when someone supports, and the total moves without a reload.
+- **Sharing** (on by default): after paying, a supporter gets their own link with a thank-you card made for link previews. Friends who open it see who invited them; the name shows only while it is on the wall.
+- **Short amounts** (off by default) show large amounts as ៛1.2M or $25K. Supporters still pay the exact amount.
+- In test mode, a slim bar at the top of every page says no money moves.
+
+Text is plain, and links, domains and chat handles are refused, so a page cannot send supporters elsewhere.
+
+## In your integration
+
+A contribution is an ordinary payment intent with `campaign_id`. It appears in Payments and arrives in the `payment_intent.succeeded` webhook like any other payment:
+
+```json
+{
+  "id": "pi_live_…",
+  "status": "succeeded",
+  "amount": 1000,
+  "currency": "USD",
+  "description": "Campaign: New books for the school",
+  "campaign_id": "cmp_live_…"
+}
+```
+
+The total on the page moves when a payment settles, once per payment.

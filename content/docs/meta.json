@@ -15,6 +15,7 @@
     "discounts-tax",
     "invoices",
     "subscriptions",
+    "campaigns",
     "finance",
     "webhooks",
     "---Ship---",
