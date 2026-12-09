@@ -15,6 +15,7 @@
     "discounts-tax",
     "invoices",
     "subscriptions",
+    "customer-portal",
     "campaigns",
     "finance",
     "webhooks",

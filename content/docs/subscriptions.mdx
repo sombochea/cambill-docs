@@ -18,6 +18,8 @@ subscription.latest_invoice // the first period, already created
 
 All items must share one currency and one interval. The first invoice is created at once; each later one is created when its period starts. A period is billed **exactly once**, even if CamBill runs on several servers.
 
+Send `start_date` (an RFC 3339 time, on create only) to start on another day. A future date, up to a year ahead, creates no invoice until it arrives; `latest_invoice` is empty until then. A past date backdates the first period, which must still be running, and bills it at once.
+
 ## Status
 
 `active`, `paused` or `canceled`. `past_due` is true when the latest invoice is open and overdue.

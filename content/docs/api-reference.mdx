@@ -545,6 +545,7 @@ Bills the customer by invoice each period, in advance. The first invoice is crea
 | `days_until_due` | integer |  |  |
 | `auto_issue` | boolean |  | Issue each invoice as it is created |
 | `cancel_at_period_end` | boolean |  |  |
+| `start_date` | string |  | On create, when the subscription starts (default now). A future date, up to a year ahead, bills nothing until it arrives. A past date backdates the first period, which must not have ended yet. Refused on update. |
 | `coupon` | string |  | A coupon id or code, on create. It discounts the periods its duration covers (once, N months, forever) and is used up once, by the first invoice. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
@@ -599,6 +600,7 @@ Returns `200` ok. Errors: `404`.
 | `days_until_due` | integer |  |  |
 | `auto_issue` | boolean |  | Issue each invoice as it is created |
 | `cancel_at_period_end` | boolean |  |  |
+| `start_date` | string |  | On create, when the subscription starts (default now). A future date, up to a year ahead, bills nothing until it arrives. A past date backdates the first period, which must not have ended yet. Refused on update. |
 | `coupon` | string |  | A coupon id or code, on create. It discounts the periods its duration covers (once, N months, forever) and is used up once, by the first invoice. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
