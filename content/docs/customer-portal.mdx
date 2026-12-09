@@ -1,32 +1,42 @@
 ---
 title: "Customer portal"
-description: "Let customers sign in with an access token you give them to see their invoices and subscriptions, update their details and cancel at period end."
+description: "A page where a customer sees their subscriptions and invoices, updates their details and cancels at period end."
 status: experimental
 ---
 
-The **customer portal** is a page at `https://cambill.cubis.tech/portal` where one of your customers signs in with a secret access token and sees only their own data. It is switched on per business, and your customers need to exist in CamBill first (see [Customers](/docs/customers)).
+Each customer gets a private link, `https://cambill.cubis.tech/portal/cbp_live_…`. Opening it signs them in. Switched on per business; needs [customers](/docs/customers).
 
-## Give a customer access
+## Give access
 
-1. Open **Customers**, click the customer, and choose **Create access link**.
-2. Copy the link and send it to them. It looks like `https://cambill.cubis.tech/portal#token=cbp_live_…`. The token is shown once: CamBill keeps only a hash of it.
-3. They open the link, or paste the token on the portal page. The token is in the part of the link after `#`, so it never reaches a server or a log, and the page removes it from the address bar at once.
+In **Customers**, open a customer and choose **Create access link**, or call the API:
 
-**Regenerate** makes a new token and ends the old one. **Revoke** ends access and signs the customer out immediately. Erasing the customer also revokes it. Revoking and signing in with an existing token keep working if you later switch the feature off.
+```bash
+curl -X POST https://cambill.cubis.tech/v1/customers/cus_live_123/portal-token \
+  -H "X-API-Key: khpay_live_..."
+```
 
-## What a customer can do
+```ts
+const { link } = await cambill.customers.createPortalToken("cus_live_123")
+```
 
-- **Invoices:** see every issued invoice, open it to pay, print or get a receipt.
-- **Subscriptions:** see what they pay for and when it renews, cancel at the end of the period, or undo that before it ends.
-- **Profile:** change their name, email, phone and tax ID, and generate a new access token of their own (the old one stops working).
-- **Activity:** their own sign-ins and changes.
+```go
+t, err := client.Customers.CreatePortalToken(ctx, "cus_live_123")
+// t.Link
+```
 
-They cannot see other customers, edit invoices or change a subscription's plan.
+The link is returned **once**; CamBill keeps only a hash. A customer has one link, so creating another replaces it.
 
-## What you can see
+Revoke with `DELETE /v1/customers/{id}/portal-token` (`customers.revokePortalToken`). The customer is signed out at once. Erasing a customer revokes it too.
 
-The customer drawer shows whether access is on, the token's first characters, when it was last used, and the **portal activity**: sign-ins, token changes, opened invoices, profile changes and cancellations, with who did each. Address and browser are removed after 180 days.
+## What customers can do
 
-## Limits
+- See subscriptions, and cancel at period end or undo it.
+- See invoices, search them, and open one to pay or view.
+- Edit name, email, phone and tax ID.
+- Generate a new link for themselves; the old one stops working.
 
-A portal session lasts two hours. Failed sign-ins are limited per address. The portal has no saved payment methods, because CamBill does not store any: customers pay each invoice from its page.
+You see their sign-ins and changes in the customer's drawer. Address and browser are removed after 180 days.
+
+## Security
+
+Treat the link like a password: anyone who has it sees that customer's billing. Sessions last 30 minutes idle, 8 hours at most, and only work in the browser that signed in. The page is not indexed and sends no Referer.
