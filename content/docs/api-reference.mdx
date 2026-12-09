@@ -163,7 +163,7 @@ Returns `201` created.
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `inv` | path | string |  |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 
 Returns `200` ok.
@@ -203,7 +203,7 @@ Returns `201` created. Errors: `400`, `403`, `409`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `external_id` | query | string | Exact match on your own id |
 | `email` | query | string | Exact match |
@@ -274,7 +274,7 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `q` | query | string | Prefix search |
 | `active` | query | boolean |  |
@@ -336,7 +336,7 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `q` | query | string | Prefix search |
 | `active` | query | boolean |  |
@@ -402,7 +402,7 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `q` | query | string | Prefix search |
 | `active` | query | boolean |  |
@@ -453,7 +453,7 @@ The issued invoices that used the coupon, newest first.
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `cpn` | path | string |  |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 
 Returns `200` ok. Errors: `404`.
@@ -481,7 +481,7 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `q` | query | string | Prefix search |
 | `active` | query | boolean |  |
@@ -558,7 +558,7 @@ Filters combine (all must match). An id or external id that matches nothing give
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
 | `limit` | query | integer |  |
 | `customer` | query | string | A customer's CamBill id. |
 | `customer_external_id` | query | string | Your own id for the customer. |
@@ -681,6 +681,23 @@ Invoices the difference for the time left in the current period: for each item t
 | `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. |
 
 Returns `201` the subscription, with `pending_update` naming the invoice to be paid.. Errors: `400`, `409`.
+
+## KHQR
+
+### Draw a KHQR card
+
+`GET /v1/khqr`
+
+The standard Bakong KHQR card, as checkout shows it, for any KHQR payload. **No API key**, so the address works as an `<img src>` from any site.
+The merchant, amount and currency are read from the payload. A static KHQR has no amount, and the card shows none.
+120 requests a minute per client address. A card never shows that a payment was made.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `qr_string` | query | string | The KHQR payload, URL-encoded. At most 1024 bytes, with a valid checksum. |
+| `format` | query | `svg` \| `png` | `svg` is 300×450, `png` 600×900. |
+
+Returns `200` the card image. Errors: `400`, `429`.
 
 ## Objects
 
@@ -820,6 +837,8 @@ Returns `201` the subscription, with `pending_update` naming the invoice to be p
 | `bank_provider` | string |  | The method that settled it; empty until paid |
 | `bank_tx_id` | string |  | The bank's reference; empty until paid |
 | `receipt_no` | string |  | Set when it settles, e.g. RC-20261120-D2KWSH3Q |
+| `receipt_url` | string |  | The hosted receipt page, with a PDF download, to pass on to your customer. Present once the payment succeeded. Anyone who has the link can view this receipt. |
+| `campaign_id` | string |  | The campaign a supporter paid through; omitted for other payments (experimental) |
 | `success_url` | string |  | As sent on create; omitted when unset |
 | `cancel_url` | string |  | As sent on create; omitted when unset |
 | `client_secret` | string |  |  |

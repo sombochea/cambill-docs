@@ -19,7 +19,7 @@ You get back:
 | Field | Use it to |
 | --- | --- |
 | `payment_link` | Send your customer to a hosted checkout. |
-| `qr_string` | Draw a Bakong KHQR yourself, when the Bakong connector is on. It is validated, and expires in 5 minutes (`qr_expires_at`). Create again with the same `external_id` for a fresh one. |
+| `qr_string` | Draw a Bakong KHQR yourself, when the Bakong connector is on. It is validated, and expires in 5 minutes (`qr_expires_at`). Create again with the same `external_id` for a fresh one. [KHQR cards](/docs/khqr) turns it into the standard card. |
 | `client_secret` | Open the checkout from your own page. Treat it like a password. |
 | `status` | `requires_payment_method`, `succeeded` or `expired`. |
 | `bank_provider`, `bank_tx_id`, `receipt_no`, `settled_at` | Empty until it settles: the method that paid it, the bank's reference, the receipt number and the time. |
@@ -33,6 +33,17 @@ curl https://cambill.cubis.tech/v1/payment-intents/pi_test_… -H "X-API-Key: $C
 ```
 
 For polling, `GET /v1/payment-intents/{id}/status` returns only `{ id, status }`. It is one indexed read with its own budget (600 a minute per business; other reads share 100), and it does not ask the bank, so keep the webhook as your source of truth. With the SDK: `cambill.paymentIntents.status(id)`.
+
+## Send the receipt
+
+Once the payment succeeded, it has a `receipt_url`: a page showing the receipt, with **Download receipt** for the PDF. Email it or link it from your order page. It is in the `payment_intent.succeeded` webhook and in `GET /v1/payment-intents/{id}`.
+
+```ts
+const intent = await cambill.paymentIntents.retrieve("pi_test_…")
+if (intent.receipt_url) await emailCustomer(intent.receipt_url)
+```
+
+Anyone who has the link can view that receipt, so give it only to your customer. It shows that one receipt and nothing else (it is not the `client_secret`), and it does not expire.
 
 ## Bring the customer back
 

@@ -1,0 +1,106 @@
+---
+title: "KHQR cards"
+description: "Turn any KHQR payload into the standard Bakong KHQR card, as an image or a component."
+status: beta
+---
+
+`GET /v1/khqr` takes a KHQR payload and answers the Bakong KHQR card that CamBill's checkout shows: red header, merchant, amount, and the code with its currency badge. Use it when you show a payment's `qr_string` on your own screen, receipt, email or chat.
+
+```html
+<img
+  src="https://cambill.cubis.tech/v1/khqr?qr_string=URL_ENCODED_PAYLOAD"
+  alt="KHQR payment code" width="300" height="450">
+```
+
+**No API key.** The merchant, amount and currency come from the payload, so no parameter can change what the card says.
+
+| Parameter | |
+| --- | --- |
+| `qr_string` | Required. The KHQR payload, URL-encoded. At most 1024 bytes. |
+| `format` | `svg` (default, 300×450) or `png` (600×900), for places that cannot show SVG. |
+
+With curl, `-G --data-urlencode` does the encoding:
+
+```bash
+curl -G https://cambill.cubis.tech/v1/khqr \
+  --data-urlencode "qr_string=$QR_STRING" -d format=png -o khqr.png
+```
+
+<Callout type="warn" title="A card is not a payment">
+The endpoint checks that the payload is a well-formed USD or KHR KHQR with a valid checksum. It does not check the account or watch for the payment. Ship goods only after your server sees `succeeded` (see [Payments](/docs/payments)).
+</Callout>
+
+## With the SDK
+
+Install `@cubis/cambill` 0.6.0 or later. None of this needs an API key, so it runs in the browser too.
+
+### Components
+
+<Tabs items={["React", "Vue", "Svelte", "HTML"]}>
+<Tab value="React">
+
+```tsx
+import { KhqrCard } from "@cubis/cambill/react"
+
+<KhqrCard qrString={payment.qr_string} width={300} onError={() => setFailed(true)} />
+```
+
+</Tab>
+<Tab value="Vue">
+
+```vue
+<script setup>
+import { KhqrCard } from "@cubis/cambill/vue"
+</script>
+
+<template>
+  <KhqrCard :qr-string="payment.qr_string" :width="300" @error="failed = true" />
+</template>
+```
+
+</Tab>
+<Tab value="Svelte">
+
+```svelte
+<script>
+  import { khqrCard } from "@cubis/cambill/svelte"
+</script>
+
+<img use:khqrCard={{ qrString: payment.qr_string, width: 300 }} />
+```
+
+</Tab>
+<Tab value="HTML">
+
+```ts
+import { khqrImageUrl } from "@cubis/cambill"
+
+document.querySelector("img").src = khqrImageUrl(qrString)
+```
+
+</Tab>
+</Tabs>
+
+All take `qrString`, `width` (default 300; the height is 1.5 times it), `alt`, `format` and `base`. The image scales with CSS: for a fluid card, set `style={{ maxWidth: "100%", height: "auto" }}`.
+
+### Download the image
+
+```ts
+import { renderKhqr } from "@cubis/cambill"
+
+const svg = await renderKhqr(payment.qr_string) // string
+const png = await renderKhqr(payment.qr_string, { format: "png" }) // Uint8Array
+```
+
+A failure throws `CamBillError` with `status`, `title`, `traceId` and `retryable`. It does not retry by itself.
+
+## Good to know
+
+- **Expiry.** A payment's `qr_string` expires after 5 minutes (`qr_expires_at`). The card does not show this: show your own timer, and create the payment again with the same `external_id` for a new code.
+- **Privacy.** The payload travels in the URL. CamBill's card route does not log or store it, but proxy and browser logs along the way may record URLs. A KHQR holds the receiving account and the amount.
+- **Caching.** The same payload always draws the same card, and answers may be cached for a day.
+- **Content Security Policy.** If your page has one, allow `https://cambill.cubis.tech` in `img-src`.
+- **Limits.** 120 requests a minute per client address. A server that calls `renderKhqr` shares one budget for all its calls, so keep the image instead of drawing it again, or let the customer's browser load it.
+- **Errors** are [problem+json](/docs/errors): `400` for a payload or format that is not valid, `429` with `Retry-After`.
+
+To show the whole checkout, with its timer, payment status and other methods, use the [widget](/docs/widget).
