@@ -252,6 +252,30 @@ Erases their personal data (name, email, phone, metadata, external id). The id s
 
 Returns `204` erased. Errors: `404`.
 
+### Create or replace a customer's portal access link
+
+`POST /v1/customers/{cus}/portal-token`
+
+Returns the link once; only a hash is kept. A customer has one link, so a new one replaces the old. Needs the `portal` feature.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `cus` | path | string |  |
+
+Returns `201` created. Errors: `403`, `404`.
+
+### Revoke a customer's portal access
+
+`DELETE /v1/customers/{cus}/portal-token`
+
+Ends the link and signs the customer out at once.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `cus` | path | string |  |
+
+Returns `204` revoked. Errors: `404`.
+
 ## Products
 
 ### Create a product
@@ -821,6 +845,20 @@ Returns `200` the card image. Errors: `400`, `429`.
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 | `created_at` | string |  |  |
 | `updated_at` | string |  |  |
+
+### PortalToken
+
+| Field | Type | Required | |
+| --- | --- | --- | --- |
+| `object` | string |  |  |
+| `customer` | string |  |  |
+| `active` | boolean |  |  |
+| `prefix` | string |  | First characters of the token |
+| `token` | string |  | Shown once, on creation. |
+| `link` | string |  | The customer's permanent portal link, shown once. |
+| `created_at` | string or null |  |  |
+| `last_used_at` | string or null |  |  |
+| `revoked_at` | string or null |  |  |
 
 ### PaymentIntent
 

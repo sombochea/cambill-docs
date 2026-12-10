@@ -1,5 +1,5 @@
 ---
-title: "JavaScript SDK"
+title: "Node SDK"
 description: "@cubis/cambill: typed, zero dependencies, retries and idempotency built in."
 ---
 
@@ -54,6 +54,6 @@ The checkout components take a payment's id and `client_secret` from your server
 
 Every request and response is typed. `import type { Invoice, Customer, Subscription } from "@cubis/cambill"`. Amounts are `number` (minor units), times are strings.
 
-## No SDK for your language?
+## Another language?
 
-The API is plain JSON over HTTPS and fully described by [`openapi.yaml`](https://cambill.cubis.tech/v1/openapi.yaml), so any OpenAPI generator works.
+Using Go? See the [Go SDK](/docs/sdk-go). For anything else, the API is plain JSON over HTTPS and fully described by [`openapi.yaml`](https://cambill.cubis.tech/v1/openapi.yaml), so any OpenAPI generator works.

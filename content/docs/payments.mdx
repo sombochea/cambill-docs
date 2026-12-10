@@ -5,6 +5,18 @@ description: "One payment: a KHQR to show, a checkout link, and a status."
 
 A **payment intent** is one payment.
 
+<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tab value="curl">
+
+```bash
+curl -X POST https://cambill.cubis.tech/v1/payment-intents -H "X-API-Key: $CAMBILL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1050,"currency":"USD","external_id":"order_1001","description":"Order 1001"}'
+```
+
+</Tab>
+<Tab value="Node">
+
 ```ts
 const intent = await cambill.paymentIntents.create({
   amount: 1050, // $10.50
@@ -13,6 +25,21 @@ const intent = await cambill.paymentIntents.create({
   description: "Order 1001",
 })
 ```
+
+</Tab>
+<Tab value="Go">
+
+```go
+intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
+	Amount:      1050, // $10.50
+	Currency:    cambill.CurrencyUSD,
+	ExternalID:  "order_1001", // your id; creating twice returns the same intent
+	Description: "Order 1001",
+})
+```
+
+</Tab>
+</Tabs>
 
 You get back:
 
@@ -32,7 +59,7 @@ Handle the `payment_intent.succeeded` [webhook](/docs/webhooks). To read the sta
 curl https://cambill.cubis.tech/v1/payment-intents/pi_test_… -H "X-API-Key: $CAMBILL_API_KEY"
 ```
 
-For polling, `GET /v1/payment-intents/{id}/status` returns only `{ id, status }`. It is one indexed read with its own budget (600 a minute per business; other reads share 100), and it does not ask the bank, so keep the webhook as your source of truth. With the SDK: `cambill.paymentIntents.status(id)`.
+For polling, `GET /v1/payment-intents/{id}/status` returns only `{ id, status }`. It is one indexed read with its own budget (600 a minute per business; other reads share 100), and it does not ask the bank, so keep the webhook as your source of truth. With the SDKs: `cambill.paymentIntents.status(id)` (Node), `client.PaymentIntents.Status(ctx, id)` (Go).
 
 ## Send the receipt
 

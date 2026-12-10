@@ -18,6 +18,8 @@ const draft = await cambill.invoices.create({
 const invoice = await cambill.invoices.finalize(draft.id) // issued: number + link
 ```
 
+A line is either a custom amount (`description`, `unit_amount`) or a catalogue `price`. In the dashboard, search your products to fill a line, or type a custom one.
+
 ## Draft
 
 A draft is yours to change (`invoices.update`) or delete (`invoices.delete`). It has no number and no link.

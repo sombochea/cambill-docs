@@ -1,0 +1,73 @@
+---
+title: "Go SDK"
+description: "cambill-sdk-go: standard library only, retries and idempotency built in."
+---
+
+```bash
+go get github.com/cubetiqlabs/cambill-sdk-go
+```
+
+Go 1.27+, no dependencies. Like the Node SDK, it is server only: the key is a secret. The KHQR helpers take no key.
+
+## The client
+
+```go
+import cambill "github.com/cubetiqlabs/cambill-sdk-go"
+
+client, err := cambill.New("khpay_test_…") // or cambill.NewFromEnv(): CAMBILL_API_KEY, CAMBILL_BASE_URL
+```
+
+Options: `WithBaseURL`, `WithTimeout`, `WithMaxRetries`, `WithHTTPClient`. Every call takes a `context.Context`, so it can be cancelled.
+
+## Resources
+
+`PaymentIntents`, `Customers`, `Products`, `Prices`, `Coupons`, `TaxRates`, `Invoices`, `Subscriptions`. Each has `Create`, `Retrieve`, `List` and `Update` where the API has them, plus actions such as `PaymentIntents.Status`, `Invoices.Finalize`, `Invoices.Void`, `Subscriptions.Pause` and `Subscriptions.Advance` (test mode). Names follow the [API reference](/docs/api-reference). Amounts are `int64` minor units.
+
+```go
+intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
+	Amount: 1050, Currency: cambill.CurrencyUSD, ExternalID: "order_1001",
+})
+if err != nil {
+	return err
+}
+fmt.Println(intent.PaymentLink)
+```
+
+## What it does for you
+
+- **Idempotency.** Every POST carries an `Idempotency-Key`: yours (`WithIdempotencyKey`) or a random one, reused on each retry.
+- **Retries.** 429, 5xx and network errors are retried with backoff (and `Retry-After`), up to the retry limit.
+- **Errors.** A failed call returns `*cambill.Error` with `Status`, `Title`, `TraceID` and `Retryable()`. `Status` 0 means no answer arrived.
+- **Redirects.** Never followed, so the key cannot leak to another host.
+
+```go
+var apiErr *cambill.Error
+if errors.As(err, &apiErr) {
+	log.Println(apiErr.Status, apiErr.Title, apiErr.TraceID)
+}
+```
+
+## Webhooks
+
+`VerifyHTTPRequest` checks the signature on the raw body and parses the event. See [Webhooks](/docs/webhooks) for every event.
+
+```go
+http.HandleFunc("POST /webhooks/cambill", func(w http.ResponseWriter, r *http.Request) {
+	event, err := cambill.VerifyHTTPRequest(r, os.Getenv(cambill.EnvWebhookSecret), nil)
+	if err != nil {
+		http.Error(w, "bad signature", http.StatusBadRequest)
+		return
+	}
+	if event.Type == cambill.EventInvoicePaid {
+		inv, _ := cambill.DecodeEventData[cambill.Invoice](event)
+		markPaid(inv.ID)
+	}
+	w.WriteHeader(http.StatusNoContent)
+})
+```
+
+Deliveries can repeat, so make `markPaid` idempotent.
+
+## KHQR
+
+`cambill.KHQRImageURL` and `cambill.RenderKHQR` (SVG or PNG) draw the standard card. See [KHQR cards](/docs/khqr).
