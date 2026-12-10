@@ -46,10 +46,48 @@ You get back:
 | Field | Use it to |
 | --- | --- |
 | `payment_link` | Send your customer to a hosted checkout. |
-| `qr_string` | Draw a Bakong KHQR yourself, when the Bakong connector is on. It is validated, and expires in 5 minutes (`qr_expires_at`). Create again with the same `external_id` for a fresh one. [KHQR cards](/docs/khqr) turns it into the standard card. |
+| `qr_string` | Draw a KHQR yourself. It is validated and expires (`qr_expires_at`). Bakong by default; see [Get a QR on create](#get-a-qr-on-create) for ABA. [KHQR cards](/docs/khqr) turns it into the standard card. |
 | `client_secret` | Open the checkout from your own page. Treat it like a password. |
 | `status` | `requires_payment_method`, `succeeded` or `expired`. |
 | `bank_provider`, `bank_tx_id`, `receipt_no`, `settled_at` | Empty until it settles: the method that paid it, the bank's reference, the receipt number and the time. |
+
+## Get a QR on create
+
+By default the response carries the Bakong QR, when that connector is on. To show an ABA QR instead, name it in `qr_method`: `bakong_khqr`, `abapay_khqr` (ABA QR) or `aba_link` (your ABA payment link). The server asks the bank first, so the call takes a moment longer.
+
+<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tab value="curl">
+
+```bash
+curl -X POST https://cambill.cubis.tech/v1/payment-intents -H "X-API-Key: $CAMBILL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1050,"currency":"USD","qr_method":"abapay_khqr"}'
+```
+
+</Tab>
+<Tab value="Node">
+
+```ts
+const intent = await cambill.paymentIntents.create({ amount: 1050, currency: "USD", qr_method: "abapay_khqr" })
+intent.qr_string ?? intent.qr_error
+```
+
+</Tab>
+<Tab value="Go">
+
+```go
+intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
+	Amount: 1050, Currency: cambill.CurrencyUSD, QRMethod: "abapay_khqr",
+})
+// intent.QRString, or intent.QRError
+```
+
+</Tab>
+</Tabs>
+
+If the method is not enabled, or the bank cannot answer, the payment is still created, without `qr_string` and with `qr_error`. Send the customer to `payment_link` instead. An unknown `qr_method` is a `400`.
+
+ABA payment links have no sandbox: even with a test key, a paid `aba_link` QR moves real money.
 
 ## Know it is paid
 

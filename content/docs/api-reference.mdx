@@ -11,7 +11,7 @@ Base URL `https://cambill.cubis.tech`. Send your key in `X-API-Key`. The machine
 
 `POST /v1/payment-intents`
 
-Idempotent on `external_id`. When the Bakong connector is on, the response carries a validated `qr_string`.
+Idempotent on `external_id`. The response carries a validated `qr_string` for the Bakong connector, or for the method named in `qr_method` (`abapay_khqr` and `aba_link` are fetched from the bank first).
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ Idempotent on `external_id`. When the Bakong connector is on, the response carri
 | `description` | string |  |  |
 | `metadata` | string |  |  |
 | `expires_in` | integer |  | Minutes |
+| `qr_method` | `bakong_khqr` \| `abapay_khqr` \| `aba_link` |  | Return this method's QR with the new payment: the server fetches it from the bank before answering. If the method is not enabled or the bank cannot answer, the payment is still created, without `qr_string` and with `qr_error`. Omitted: the Bakong QR, when that connector is on. `aba_link` has no sandbox, so in test mode it moves real money. |
 | `success_url` | string |  | Where the payer returns after paying, on the hosted checkout and in the widget. https only, without credentials or a #fragment, and its origin must be listed in Checkout settings (return origins or embed origins), or the request fails with 400. The payer arrives with only `?payment_intent=<id>` added: read the status from the API or the webhook before fulfilling. |
 | `cancel_url` | string |  | Where the payer returns on cancel or expiry. Same rules as success_url. |
 
@@ -883,9 +884,10 @@ Returns `200` the card image. Errors: `400`, `429`.
 | `cancel_url` | string |  | As sent on create; omitted when unset |
 | `client_secret` | string |  |  |
 | `payment_link` | string |  |  |
-| `qr_string` | string |  | A validated Bakong KHQR |
-| `qr_method` | string |  |  |
+| `qr_string` | string |  | A validated KHQR (Bakong, ABA QR or ABA payment link), present on create when available |
+| `qr_method` | `bakong_khqr` \| `abapay_khqr` \| `aba_link` |  | The method `qr_string` is for |
 | `qr_expires_at` | string |  |  |
+| `qr_error` | string |  | On create, when `qr_method` was asked for but no QR could be had. The payment still works through `payment_link`. |
 | `created_at` | string |  |  |
 | `expires_at` | string |  |  |
 | `settled_at` | string or null |  |  |
