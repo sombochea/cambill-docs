@@ -1,0 +1,47 @@
+---
+title: "Open data"
+description: "CamBill's public platform statistics, as a daily snapshot you can read without an API key."
+status: beta
+---
+
+`GET /v1/opendata` answers the statistics behind [cambill.cubis.tech/opendata](https://cambill.cubis.tech/opendata): payments, invoices, merchants, subscriptions and settled volume for the whole platform, live mode only.
+
+It is a **snapshot**, taken once a day (UTC). A snapshot covers everything before 00:00 UTC on its `day` and never changes afterwards. Nothing in it names a merchant, customer or payer.
+
+**No API key.** 120 requests a minute per client address. The newest answer is cached for 10 minutes, a past day for a day.
+
+<Tabs items={["curl", "Node"]}>
+<Tab value="curl">
+```bash
+curl https://cambill.cubis.tech/v1/opendata
+curl "https://cambill.cubis.tech/v1/opendata?day=2026-12-01"
+curl https://cambill.cubis.tech/v1/opendata/days
+```
+</Tab>
+<Tab value="Node">
+```ts
+import { getOpenData, listOpenDataDays } from "@cubis/cambill"
+
+const latest = await getOpenData()
+const days = await listOpenDataDays()
+const past = await getOpenData({ day: days[3] })
+```
+</Tab>
+</Tabs>
+
+## What is in it
+
+- **KPIs:** verified merchants, payments settled (all time and 30 days), payment success rate, invoices issued and paid, active subscriptions.
+- **Volume:** settled money per currency, never converted, in minor units (USD cents, KHR riel).
+- **Series:** the last 90 days, per day (`daily`, `daily_volume`) and new merchants per week.
+- **Methods:** how payments split across payment methods.
+
+Days with no activity are left out of `daily`; fill them with zero when you chart.
+
+## What is left out
+
+- A payment method or currency used fewer than 5 times is not shown on its own.
+- While fewer than 5 merchants are verified, money is left out and `volume_withheld` is `true`.
+- Test mode is never counted.
+
+Use the data freely, with credit to CamBill (CC BY 4.0).
