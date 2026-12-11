@@ -726,7 +726,56 @@ The merchant, amount and currency are read from the payload. A static KHQR has n
 
 Returns `200` the card image. Errors: `400`, `429`.
 
+## Open data
+
+### Platform statistics, as a daily snapshot
+
+`GET /v1/opendata`
+
+Public statistics for the whole platform: payments, invoices, merchants, subscriptions and settled volume, with daily series for the last 90 days. Live mode by default; `mode=test` gives the sandbox's. **No API key.**
+It is a frozen snapshot, taken once a day (UTC), that covers everything before 00:00 UTC on its `day`. Nothing names a merchant, customer or payer; a method or currency used fewer than 5 times is not shown on its own, and money is left out (`volume_withheld`) while there are fewer than 5 verified merchants.
+Without `day` you get the newest snapshot. 120 requests a minute per client address.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `day` | query | string | A snapshot's day, `YYYY-MM-DD`. See `GET /v1/opendata/days`. |
+| `mode` | query | `live` \| `test` | `live` (default) or `test`. |
+
+Returns `200` ok. Errors: `400`, `404`, `429`.
+
+### List the days that have a snapshot
+
+`GET /v1/opendata/days`
+
+Newest first. **No API key.**
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `mode` | query | `live` \| `test` | `live` (default) or `test`. |
+
+Returns `200` ok. Errors: `400`, `429`.
+
 ## Objects
+
+### OpenData
+
+| Field | Type | Required | |
+| --- | --- | --- | --- |
+| `mode` | `live` \| `test` |  |  |
+| `day` | string |  | The snapshot's day, YYYY-MM-DD. |
+| `through` | string |  | Figures stop at 00:00 UTC of this day. |
+| `generated_at` | string |  |  |
+| `window_days` | integer |  |  |
+| `merchants` | object |  |  |
+| `payments` | object |  |  |
+| `invoices` | object |  |  |
+| `active_subscriptions` | integer |  |  |
+| `volume` | object[] |  |  |
+| `daily` | object[] |  | Days with no activity are left out. |
+| `daily_volume` | object[] |  |  |
+| `methods` | object[] |  |  |
+| `merchant_growth` | object[] |  |  |
+| `volume_withheld` | boolean |  |  |
 
 ### Product
 

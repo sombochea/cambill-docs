@@ -4,7 +4,7 @@ description: "CamBill's public platform statistics, as a daily snapshot you can 
 status: beta
 ---
 
-`GET /v1/opendata` answers the statistics behind [cambill.cubis.tech/opendata](https://cambill.cubis.tech/opendata): payments, invoices, merchants, subscriptions and settled volume for the whole platform, live mode only.
+`GET /v1/opendata` answers the statistics behind [cambill.cubis.tech/opendata](https://cambill.cubis.tech/opendata): payments, invoices, merchants, subscriptions and settled volume for the whole platform. Live mode by default; add `mode=test` for the sandbox's numbers.
 
 It is a **snapshot**, taken once a day (UTC). A snapshot covers everything before 00:00 UTC on its `day` and never changes afterwards. Nothing in it names a merchant, customer or payer.
 
@@ -15,6 +15,7 @@ It is a **snapshot**, taken once a day (UTC). A snapshot covers everything befor
 ```bash
 curl https://cambill.cubis.tech/v1/opendata
 curl "https://cambill.cubis.tech/v1/opendata?day=2026-12-01"
+curl "https://cambill.cubis.tech/v1/opendata?mode=test"
 curl https://cambill.cubis.tech/v1/opendata/days
 ```
 </Tab>
@@ -25,13 +26,14 @@ import { getOpenData, listOpenDataDays } from "@cubis/cambill"
 const latest = await getOpenData()
 const days = await listOpenDataDays()
 const past = await getOpenData({ day: days[3] })
+const sandbox = await getOpenData({ mode: "test" })
 ```
 </Tab>
 </Tabs>
 
 ## What is in it
 
-- **KPIs:** verified merchants, payments settled (all time and 30 days), payment success rate, invoices issued and paid, active subscriptions.
+- **KPIs:** merchants (all, and verified), payments settled (all time and 30 days), payment success rate, invoices issued and paid, active subscriptions.
 - **Volume:** settled money per currency, never converted, in minor units (USD cents, KHR riel).
 - **Series:** the last 90 days, per day (`daily`, `daily_volume`) and new merchants per week.
 - **Methods:** how payments split across payment methods.
@@ -41,7 +43,7 @@ Days with no activity are left out of `daily`; fill them with zero when you char
 ## What is left out
 
 - A payment method or currency used fewer than 5 times is not shown on its own.
-- While fewer than 5 merchants are verified, money is left out and `volume_withheld` is `true`.
-- Test mode is never counted.
+- While fewer than 5 merchants have settled a payment, money is left out and `volume_withheld` is `true`.
+- Live and test never mix: each mode has its own snapshot.
 
 Use the data freely, with credit to CamBill (CC BY 4.0).
