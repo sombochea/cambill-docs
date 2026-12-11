@@ -4,13 +4,11 @@ description: "CamBill's public platform statistics, as a daily snapshot you can 
 status: beta
 ---
 
-`GET /v1/opendata` answers the statistics behind [cambill.cubis.tech/opendata](https://cambill.cubis.tech/opendata): payments, invoices, merchants, subscriptions and settled volume for the whole platform. Live mode by default; add `mode=test` for the sandbox's numbers.
+`GET /v1/opendata` returns CamBill's platform statistics, the same as [cambill.cubis.tech/opendata](https://cambill.cubis.tech/opendata). Live mode by default; add `mode=test` for the sandbox.
 
-It is a **snapshot**, taken once a day (UTC). A snapshot covers everything before 00:00 UTC on its `day` and never changes afterwards. Nothing in it names a merchant, customer or payer.
+A snapshot is taken once a day (UTC), covers everything before 00:00 UTC of its `day`, and never changes. It names no merchant, customer or payer. No API key; 120 requests a minute per address.
 
-**No API key.** 120 requests a minute per client address. The newest answer is cached for 10 minutes, a past day for a day.
-
-<Tabs items={["curl", "Node"]}>
+<Tabs items={["curl", "Node", "Go"]}>
 <Tab value="curl">
 ```bash
 curl https://cambill.cubis.tech/v1/opendata
@@ -29,21 +27,28 @@ const past = await getOpenData({ day: days[3] })
 const sandbox = await getOpenData({ mode: "test" })
 ```
 </Tab>
+<Tab value="Go">
+```go
+latest, _ := cambill.GetOpenData(ctx, nil)
+days, _ := cambill.ListOpenDataDays(ctx, nil)
+past, _ := cambill.GetOpenData(ctx, &cambill.OpenDataOptions{Day: days[3]})
+```
+</Tab>
 </Tabs>
 
 ## What is in it
 
-- **KPIs:** merchants (all, and verified), payments settled (all time and 30 days), payment success rate, invoices issued and paid, active subscriptions.
-- **Volume:** settled money per currency, never converted, in minor units (USD cents, KHR riel).
-- **Series:** the last 90 days, per day (`daily`, `daily_volume`) and new merchants per week.
-- **Methods:** how payments split across payment methods.
-
-Days with no activity are left out of `daily`; fill them with zero when you chart.
+- **KPIs:** merchants (all, verified), settled payments (all time, 30 days), success rate, invoices issued and paid, active subscriptions.
+- **Volume:** settled money per currency, in minor units, never converted.
+- **Series:** the last 90 days per day, and new merchants per week. Days with no activity are left out.
+- **Methods:** payments by method.
+- **`agents`:** [MCP](/docs/mcp) connections, requests, tool calls, errors, top tools and requests per day. Counts only.
 
 ## What is left out
 
-- A payment method or currency used fewer than 5 times is not shown on its own.
-- While fewer than 5 merchants have settled a payment, money is left out and `volume_withheld` is `true`.
-- Live and test never mix: each mode has its own snapshot.
+- A method or currency used fewer than 5 times is not shown alone.
+- Until 5 merchants have settled a payment, money is left out (`volume_withheld`).
+- `agents` is left out (`agents.withheld`) until 5 people have connected an app. A tool called fewer than 5 times in 30 days counts under `other`. Older snapshots have no `agents`.
+- Live and test never mix.
 
-Use the data freely, with credit to CamBill (CC BY 4.0).
+Free to use with credit to CamBill (CC BY 4.0).
