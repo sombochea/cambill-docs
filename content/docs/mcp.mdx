@@ -42,11 +42,12 @@ Lists page with a cursor ([MCP pagination](https://modelcontextprotocol.io/speci
 
 ## Write tools
 
-Only these three. There is no void, refund, edit or delete.
+Only these four. There is no void, refund or delete, and only drafts can be edited.
 
 | Tool | Does |
 | --- | --- |
 | `create_invoice` | Creates a **draft**. It matches a saved customer or saves a new one, and prices a line named like a product from the catalogue. |
+| `update_invoice` | Replaces a draft's content. Send the whole invoice; anything left out is cleared. An issued invoice cannot be changed. |
 | `finalize_invoice` | Issues a draft. In live mode it needs `confirmed_by_user` and a verified merchant. |
 | `create_payment_intent` | Creates a payment link. It takes no money itself. |
 

@@ -18,15 +18,13 @@ const draft = await cambill.invoices.create({
 const invoice = await cambill.invoices.finalize(draft.id) // issued: number + link
 ```
 
-A line is either a custom amount (`description`, `unit_amount`) or a catalogue `price`. In the dashboard, search your products to fill a line, or type a custom one.
+A line is a custom amount (`description`, `unit_amount`) or a catalogue `price`.
 
-## Draft
+## Draft and issued
 
-A draft is yours to change (`invoices.update`) or delete (`invoices.delete`). It has no number and no link.
+A draft has no number or link. Change it with `invoices.update` or remove it with `invoices.delete`.
 
-## Issued
-
-`finalize` gives the invoice a gap-free number (`INV-000123` by default) and `hosted_invoice_url`. **An issued invoice cannot be edited.** To change it, void it and create a new one; `duplicate` copies it into a new draft.
+`finalize` gives the invoice a gap-free number (`INV-000123` by default) and `hosted_invoice_url`. **An issued invoice cannot be edited**: void it and create a new one, or `duplicate` it into a new draft.
 
 ## Payment terms
 
@@ -44,46 +42,49 @@ await cambill.invoices.create({
 })
 ```
 
-`bps` is hundredths of a percent and must add up to exactly 10000. Each installment is `floor(total × share)`; the last takes the remainder, so the amounts always add up to the total. The customer pays them in order, each through its own checkout with its own receipt. The invoice stays `open` (`amount_paid` grows, `due_at` moves to the next installment) and becomes `paid` with the last one; every installment sends `invoice.installment_paid`. Terms are copied onto the invoice and fixed once it is issued. An invoice with a paid installment cannot be voided: refund first. Subscription and upgrade invoices are always paid in full.
+- `bps` is hundredths of a percent and must add up to 10000. Each installment is `floor(total × share)`; the last takes the remainder.
+- Installments are paid in order, each with its own checkout and receipt. The invoice stays `open` (`amount_paid` grows, `due_at` moves on) until the last one makes it `paid`. Each sends `invoice.installment_paid`.
+- Terms are fixed once the invoice is issued. With a paid installment, refund before voiding.
+- Subscription and upgrade invoices are paid in full.
 
-Save your own schedules in **Dashboard → Settings → Billing → Payment terms** and send a template's id (`ptt_…`) as `payment_terms`. A template is copied when the invoice is made, so editing or deleting it never changes an invoice that used it.
+Save schedules in **Settings → Billing → Payment terms** and send the template's id (`ptt_…`) as `payment_terms`. A template is copied into the invoice, so later edits never change it.
 
 ## What your customer sees
 
-The link opens a page with the invoice, your logo and colours, and a **Pay** button that opens the checkout. After paying, they come back to the invoice, now marked Paid. They can **download a PDF**, which carries a "Pay online" link and a QR code for the same page. Anyone who thinks an invoice is a scam can report it; enough reports take the link offline until you answer.
+The link opens the invoice in your logo and colours with a **Pay** button, then returns to it marked Paid. They can download a PDF with a "Pay online" link and QR code. Enough scam reports take the link offline until you answer.
 
-Pick the page's look in **Dashboard → Checkout → Invoice** (shown when invoicing is on): **Split** (summary beside the invoice), **Centered** (one column, like a hosted receipt), **Document** (a paper sheet) or **Banner** (a brand-colour header over the invoice). Add a footer line and terms there too. Every layout fits a phone, and the PDF is the same for all.
+Choose the look in **Checkout → Invoice**: **Split**, **Centered**, **Document** or **Banner**, plus a footer line and terms. Every layout fits a phone.
 
 ## Activity
 
-`invoices.events(id)` is the invoice's timeline: created, issued, viewed, checkout opened, paid, voided, reported. Payer addresses are kept for 180 days.
+`invoices.events(id)` returns the timeline: created, issued, viewed, checkout opened, paid, voided, reported. Payer addresses are kept 180 days.
 
-## Rules that protect you and your customers
+## Rules
 
-- A payment must **equal the total exactly** to settle the invoice.
-- A payment that arrives on an invoice you just voided still marks it paid: money cannot be un-moved. The `invoice.paid` event says `paid_after_void: true`.
-- Text on an invoice cannot contain links, domains or chat handles.
-- In **live** mode your business must be verified (**Settings → Business → Verification**; it needs your legal details first) and invoicing is limited per invoice, per day and by how many are open. Test mode has no limits.
+- A payment must equal the total exactly to settle the invoice.
+- A payment arriving after a void still marks it paid, with `paid_after_void: true` on `invoice.paid`.
+- Text cannot contain links, domains or chat handles.
+- In **live** mode the business must be verified (**Settings → Business → Verification**) and invoicing has limits. Test mode has none.
 
-See [Discounts and tax](/docs/discounts-tax) for the totals.
+Totals: [Discounts and tax](/docs/discounts-tax).
 
-## Recurring lines and billed periods
+## Recurring lines
 
-A line made from a recurring price carries `recurring` (`interval`, `interval_count`), so a page can say "Every month". An invoice made by a [subscription](/docs/subscriptions) also has `subscription`, `period_start` and `period_end` (the end is when the next period starts). The hosted page and the PDF print both under the line.
+A line from a recurring price carries `recurring` (`interval`, `interval_count`). An invoice from a [subscription](/docs/subscriptions) also has `subscription`, `period_start` and `period_end` (when the next period starts). Both print under the line.
 
 ## Invoice numbers
 
-Each business has **one unbroken series** per mode (test and live), which is what tax authorities expect: every issued invoice has a unique number, none are missing, none are reused, and an issued number never changes. A draft has no number; a void invoice keeps its.
+Each business has one unbroken series per mode. Numbers are unique, never reused, and never change once issued. A draft has none; a void invoice keeps its.
 
-You choose how the number is written in **Settings → Billing → Invoice numbers**:
+Set the format in **Settings → Billing → Invoice numbers**:
 
 | Setting | Example |
 | --- | --- |
 | Prefix (capitals and digits, up to 12) | `TAX` |
-| Digits (zero padding, 1 to 10) | `0042` |
-| Date in the number | none, `2027`, or `202703` |
-| Restart every year (needs a date, so numbers stay unique) | `TAX-2027-0001` again each January |
-| Random characters (0 to 6, added at the end) | `TAX-2027-0042-K7QM` |
-| Next number | can only move forward |
+| Digits (1 to 10) | `0042` |
+| Date | none, `2027`, or `202703` |
+| Restart every year (needs a date) | `TAX-2027-0001` each January |
+| Random suffix (0 to 6 characters) | `TAX-2027-0042-K7QM` |
+| Next number | only moves forward |
 
-A change applies to invoices issued after it, and the sequence carries on. The whole number is at most 32 characters. Whether a format meets your country's rules (for example a tax invoice with a buyer's VAT number, which you can set on the [customer](/docs/customers)) is for you and your accountant to confirm.
+A change applies to later invoices. A number is at most 32 characters. Confirm with your accountant that a format meets your country's rules.

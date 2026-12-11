@@ -4,7 +4,7 @@ description: "Bill customers every period. Each period is an invoice they pay fr
 status: experimental
 ---
 
-KHQR and Bakong payments are started by the payer, so CamBill cannot charge a card on file. A subscription instead **creates an invoice every period** and issues it; your customer pays each one.
+KHQR and Bakong are started by the payer, so CamBill cannot charge a stored card. A subscription instead **creates and issues an invoice every period**, and your customer pays it.
 
 ```ts
 const subscription = await cambill.subscriptions.create({
@@ -16,9 +16,9 @@ const subscription = await cambill.subscriptions.create({
 subscription.latest_invoice // the first period, already created
 ```
 
-All items must share one currency and one interval. The first invoice is created at once; each later one is created when its period starts. A period is billed **exactly once**, even if CamBill runs on several servers.
+All items share one currency and one interval. The first invoice is created at once, each later one when its period starts, and a period is billed exactly once even across several servers.
 
-Send `start_date` (an RFC 3339 time, on create only) to start on another day. A future date, up to a year ahead, creates no invoice until it arrives; `latest_invoice` is empty until then. A past date backdates the first period, which must still be running, and bills it at once.
+`start_date` (RFC 3339, on create only) starts on another day. A future date (up to a year) creates no invoice until it arrives. A past date backdates a period that is still running and bills it at once.
 
 ## Status
 
@@ -68,29 +68,25 @@ Half way through a month, moving from Basic ($10) to Pro ($30):
 
 The next renewal is $30.
 
-- Each item that changes has a credit for its unused time and a charge for the time remaining. A new item has only the charge, a removed one only the credit. Items that stay the same are not listed.
-- A quantity change reads "Unused time on 2 × Seat" and "Remaining time on 5 × Seat". A price with a nickname reads "Remaining time on Hosting (Pro)".
-- Each of these lines has `proration: true` and the item's `price_id`. A credit's `unit_amount` and `amount` are negative.
-- `quantity` is 1 on a proration line, because part of a period does not divide by the quantity.
-- Time is counted to the second, and each line is rounded to the currency's smallest unit.
-- The amounts are after the discount the current period had, so no coupon is applied again. Your default tax rate applies to each line.
-- The total must be more than zero.
+- Each changed item gets a credit for its unused time and a charge for the time remaining; a new item only the charge, a removed one only the credit. Unchanged items are not listed.
+- Lines have `proration: true`, the item's `price_id` and `quantity` 1; a credit's amounts are negative.
+- Time is counted to the second and each line rounded to the currency's smallest unit.
+- Amounts follow the current period's discount (no coupon twice) and your default tax rate. The total must be above zero.
 
 ### While it waits
 
-- The current period's invoice must be paid. One upgrade can wait at a time, and items cannot be updated while it does.
-- The invoice can be paid for 24 hours, or until the period ends. After that, or after a renewal, pause or cancel, it is voided and the old plan stays. To cancel it yourself, [void the invoice](/docs/invoices).
-- A voided upgrade sends `invoice.voided` with `upgrade_of`.
-- If money still arrives for a dropped upgrade, you get `subscription.upgrade_unapplied`: refund it.
+- The current period's invoice must be paid. One upgrade can wait at a time, and items cannot be updated meanwhile.
+- The invoice can be paid for 24 hours or until the period ends. After that, or after a renewal, pause or cancel, it is voided (`invoice.voided` with `upgrade_of`) and the old plan stays. To cancel it yourself, [void the invoice](/docs/invoices).
+- Money arriving for a dropped upgrade sends `subscription.upgrade_unapplied`: refund it.
 - An upgrade invoice cannot be duplicated.
 
 ### Downgrade
 
-Use `update`. It bills from the next period. `items` changes at once, so grant access from `billed_items`, which changes when the new period is billed. To undo it before then, `update` back to `billed_items`.
+Use `update`; it bills from the next period. `items` changes at once, so grant access from `billed_items`, which changes when the new period is billed. To undo, `update` back to `billed_items`.
 
-In the dashboard, open the subscription and choose **Change plan**: **Upgrade now** shows the lines and what is due before you confirm, and **From next period** downgrades. While an upgrade waits, the same place copies its payment link or cancels it.
+In the dashboard, **Change plan** offers **Upgrade now** (shows the lines and amount due) and **From next period**. While an upgrade waits, it also copies the payment link or cancels it.
 
-Changing the currency or billing interval needs a new subscription.
+Changing currency or interval needs a new subscription.
 
 ### Coming from Stripe Billing
 
@@ -109,7 +105,7 @@ Changing the currency or billing interval needs a new subscription.
 
 ## If an invoice cannot be issued
 
-A live-mode limit, an unverified business, or a feature turned off can stop an invoice from being issued. The invoice is kept as a **draft**, the subscription's `last_error` says why, and CamBill is alerted. A period is never skipped.
+A live-mode limit, an unverified business or a disabled feature can stop issuing. The invoice stays a **draft**, `last_error` says why, and CamBill is alerted. A period is never skipped.
 
 ## Test without waiting
 
