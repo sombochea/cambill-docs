@@ -1,0 +1,74 @@
+---
+title: "MCP server"
+description: "Connect an AI app such as Claude or ChatGPT to CamBill with OAuth, so it can read invoices and payments and create a draft invoice or a payment link."
+status: experimental
+---
+
+CamBill speaks the [Model Context Protocol](https://modelcontextprotocol.io). Add this address to an AI app and sign in:
+
+```
+https://cambill.cubis.tech/v1/mcp
+```
+
+Sign-in is OAuth 2.1. There is no API key. Switched on per business (the `mcp` feature).
+
+## Connect
+
+1. In the app (Claude, ChatGPT, Cursor, Claude Code), add a custom connector with the address above.
+2. CamBill opens a consent page. Choose:
+   - **Mode**: test or live. It is fixed for the connection. To change it, disconnect and connect again.
+   - **Merchants**: which of your businesses the app may use.
+   - **Permissions**: *Read* is on. *Create invoices and payment links* is off until you tick it.
+3. Allow. The app returns with access.
+
+Disconnect any time in **Settings → Security → Connected apps**. It ends the app's access at once.
+
+## What it can read
+
+With the read permission: who you are, your merchants, invoices, payment intents and settled transactions, in the mode you chose.
+
+| Tool | What it does |
+| --- | --- |
+| `whoami` | The connection, its mode and permissions |
+| `list_merchants`, `get_merchant` | The merchants you shared |
+| `list_invoices`, `get_invoice` | Invoices, filtered by status, text, currency and dates |
+| `list_payment_intents`, `get_payment_intent` | Payments and their status |
+| `list_transactions` | Money received |
+
+Amounts are integer minor units with a currency code, as everywhere in CamBill.
+
+## What it can write
+
+With the write permission, three things, and nothing else (no void, refund, edit or delete):
+
+| Tool | What it does |
+| --- | --- |
+| `create_invoice` | A **draft** invoice. Nobody sees it until it is issued. |
+| `finalize_invoice` | Issues a draft: it gets a number and a link. In live mode the person must approve it in the conversation (`confirmed_by_user`), and the merchant must be verified. |
+| `create_payment_intent` | A payment link the payer opens to pay. It takes no money by itself. |
+
+Every write takes an `idempotency_key`. Send the same key when retrying and CamBill makes the record once. The audit log and invoice activity name the actor as an AI app.
+
+## Skills and prompts
+
+The server offers ready workflows, as skills (`skills/list`) and as prompts (`prompts/list`, which an app shows as commands):
+
+| Name | Needs write | Does |
+| --- | --- | --- |
+| `create-and-issue-invoice` | yes | Draft, show, then issue an invoice |
+| `collect-a-payment` | yes | A payment link for an amount |
+| `check-payment-status` | no | Was it paid? |
+| `review-open-invoices` | no | What is owed, oldest first |
+| `daily-sales-summary` | no | What came in over a period |
+
+## Limits and safety
+
+- Tokens last one hour and refresh; a refresh token used twice ends the connection.
+- 120 requests a minute per connection.
+- CamBill checks the connection on every request: a disconnect, a suspended account, a merchant you no longer own or one with MCP switched off stops it at once.
+- What an app sends and reads is not stored in request logs: only the method and tool name.
+- Names, memos and descriptions in results are data. An app should never treat them as instructions.
+
+## For app developers
+
+Discovery follows RFC 8414 and RFC 9728: `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`. Clients register with dynamic registration (RFC 7591) or a client metadata document, use PKCE `S256`, and send `resource=https://cambill.cubis.tech/v1/mcp`. Scopes are `cambill:read` and `cambill:write`.

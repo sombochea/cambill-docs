@@ -28,6 +28,26 @@ A draft is yours to change (`invoices.update`) or delete (`invoices.delete`). It
 
 `finalize` gives the invoice a gap-free number (`INV-000123` by default) and `hosted_invoice_url`. **An issued invoice cannot be edited.** To change it, void it and create a new one; `duplicate` copies it into a new draft.
 
+## Payment terms
+
+Send `payment_terms` (`net_30`, `deposit_50`, `split_25_25_50`, …) or your own `terms` to let a customer pay in installments:
+
+```ts
+await cambill.invoices.create({
+  currency: "USD",
+  lines: [{ description: "Website", quantity: 1, unit_amount: 100001 }],
+  terms: [
+    { label: "Deposit", bps: 2500 },
+    { label: "Second payment", bps: 2500, due_in_days: 30 },
+    { label: "Final payment", bps: 5000, due_in_days: 60 },
+  ],
+})
+```
+
+`bps` is hundredths of a percent and must add up to exactly 10000. Each installment is `floor(total × share)`; the last takes the remainder, so the amounts always add up to the total. The customer pays them in order, each through its own checkout with its own receipt. The invoice stays `open` (`amount_paid` grows, `due_at` moves to the next installment) and becomes `paid` with the last one; every installment sends `invoice.installment_paid`. Terms are copied onto the invoice and fixed once it is issued. An invoice with a paid installment cannot be voided: refund first. Subscription and upgrade invoices are always paid in full.
+
+Save your own schedules in **Dashboard → Settings → Billing → Payment terms** and send a template's id (`ptt_…`) as `payment_terms`. A template is copied when the invoice is made, so editing or deleting it never changes an invoice that used it.
+
 ## What your customer sees
 
 The link opens a page with the invoice, your logo and colours, and a **Pay** button that opens the checkout. After paying, they come back to the invoice, now marked Paid. They can **download a PDF**, which carries a "Pay online" link and a QR code for the same page. Anyone who thinks an invoice is a scam can report it; enough reports take the link offline until you answer.

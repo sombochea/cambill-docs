@@ -17,6 +17,7 @@
     "invoices",
     "subscriptions",
     "customer-portal",
+    "mcp",
     "campaigns",
     "finance",
     "webhooks",

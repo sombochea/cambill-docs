@@ -71,6 +71,8 @@ Idempotent on `external_id`.
 | `lines` | object[] | yes |  |
 | `memo` | string |  |  |
 | `due_in_days` | integer |  |  |
+| `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
+| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
@@ -108,6 +110,8 @@ Returns `200` ok. Errors: `404`.
 | `lines` | object[] | yes |  |
 | `memo` | string |  |  |
 | `due_in_days` | integer |  |  |
+| `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
+| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
@@ -733,7 +737,7 @@ Returns `200` the card image. Errors: `400`, `429`.
 `GET /v1/opendata`
 
 Public statistics for the whole platform: payments, invoices, merchants, subscriptions and settled volume, with daily series for the last 90 days. Live mode by default; `mode=test` gives the sandbox's. **No API key.**
-It is a frozen snapshot, taken once a day (UTC), that covers everything before 00:00 UTC on its `day`. Nothing names a merchant, customer or payer; a method or currency used fewer than 5 times is not shown on its own, and money is left out (`volume_withheld`) while there are fewer than 5 verified merchants.
+It is a frozen snapshot, taken once a day (UTC), that covers everything before 00:00 UTC on its `day`. Nothing names a merchant, customer or payer; a method or currency used fewer than 5 times is not shown on its own, and money is left out (`volume_withheld`) while fewer than 5 merchants have settled a payment in the mode.
 Without `day` you get the newest snapshot. 120 requests a minute per client address.
 
 | Parameter | In | Type | |
@@ -941,6 +945,14 @@ Returns `200` ok. Errors: `400`, `429`.
 | `expires_at` | string |  |  |
 | `settled_at` | string or null |  |  |
 
+### InvoiceTerm
+
+| Field | Type | Required | |
+| --- | --- | --- | --- |
+| `label` | string | yes |  |
+| `bps` | integer | yes | Share of the total in hundredths of a percent (2500 = 25%). |
+| `due_in_days` | integer |  |  |
+
 ### Invoice
 
 | Field | Type | Required | |
@@ -955,6 +967,9 @@ Returns `200` ok. Errors: `400`, `429`.
 | `discount_total` | integer |  |  |
 | `tax_total` | integer |  | All tax |
 | `total` | integer |  | subtotal - discount_total + exclusive tax |
+| `amount_paid` | integer |  | Paid so far |
+| `amount_due` | integer |  | `total` minus `amount_paid`. |
+| `terms` | object[] |  | The payment schedule; empty when the invoice is paid in one payment. |
 | `tax_breakdown` | object[] |  |  |
 | `coupon` | object or null |  |  |
 | `tax_id` | string |  | The business's tax registration number |
