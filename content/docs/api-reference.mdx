@@ -74,6 +74,7 @@ Idempotent on `external_id`.
 | `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
 | `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
+| `discount` | object |  | A one-off discount taken off before tax. Give `percent_bps` (1000 is 10%) or `amount_off`, not both, and not together with `coupon`. Draft invoices only. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `201` created. Errors: `400`, `403`, `409`.
@@ -113,6 +114,7 @@ Returns `200` ok. Errors: `404`.
 | `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
 | `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
+| `discount` | object |  | A one-off discount taken off before tax. Give `percent_bps` (1000 is 10%) or `amount_off`, not both, and not together with `coupon`. Draft invoices only. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `200` ok. Errors: `409`.
@@ -140,6 +142,22 @@ Gives it a number and a link. Repeating it changes nothing. In live mode the bus
 | `inv` | path | string |  |
 
 Returns `200` ok. Errors: `403`, `422`, `429`.
+
+### Apply a coupon to an issued invoice
+
+`POST /v1/invoices/{inv}/apply-coupon`
+
+For an open invoice with no payment and no discount, not a subscription or upgrade invoice. The total goes down, the coupon is used up, and the payment link already open expires (the payer's next one is for the new amount). A draft takes `coupon` through the update instead. Needs the coupons feature.
+
+| Parameter | In | Type | |
+| --- | --- | --- | --- |
+| `inv` | path | string |  |
+
+| Field | Type | Required | |
+| --- | --- | --- | --- |
+| `coupon` | string | yes | A coupon id or code. It must qualify now. |
+
+Returns `200` ok. Errors: `400`, `403`, `409`.
 
 ### Void an invoice
 
@@ -973,6 +991,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `terms` | object[] |  | The payment schedule; empty when the invoice is paid in one payment. |
 | `tax_breakdown` | object[] |  |  |
 | `coupon` | object or null |  |  |
+| `discount` | object or null |  |  |
 | `tax_id` | string |  | The business's tax registration number |
 | `subscription` | string |  | The subscription this invoice bills |
 | `upgrade_of` | string |  | The subscription this invoice upgrades mid-period |

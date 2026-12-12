@@ -21,6 +21,22 @@ await cambill.invoices.create({ coupon: "LAUNCH10", currency: "USD", lines: [/* 
 
 `percent_bps` is in basis points: `1000` is 10%. A coupon is **used up when the invoice is issued**, under a lock, so two invoices cannot both take the last use. It cannot take an invoice to zero. A code is stored in capitals and is unique; an unknown id or code always answers the same `400`.
 
+### One-off discount
+
+No coupon needed: put `discount` on a draft invoice. Give `percent_bps` or `amount_off` (not both, and not together with `coupon`) and an optional `name` printed on the invoice.
+
+```ts
+await cambill.invoices.create({ discount: { name: "Loyalty", percent_bps: 1000 }, currency: "USD", lines: [/* … */] })
+```
+
+It comes off before tax and can be changed while the invoice is a draft. Needs the coupons feature.
+
+### After issuing
+
+An issued invoice that nobody has paid, and has no discount yet, can still take a coupon: `invoices.applyCoupon(id, "LAUNCH10")` (also the `apply_coupon` MCP tool and **Apply coupon** in the dashboard). The total drops, the coupon is used up, and the payment link already open is replaced; the number and invoice link stay. It sends `invoice.updated`. Part-paid, subscription and upgrade invoices answer `409`.
+
+Your customer can do the same from the invoice page (**Add coupon code**). Any code that does not go on, for any reason, gets the same answer, and tries are limited per visitor and per link. They can also take a coupon they applied back off, to try another; a coupon the invoice was issued with stays.
+
 ### Rules
 
 All optional. One check decides them for the editor preview, the draft and issuing, so they cannot disagree (the invoice is checked again when it is issued).
