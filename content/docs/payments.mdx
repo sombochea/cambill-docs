@@ -89,6 +89,8 @@ If the method is not enabled, or the bank cannot answer, the payment is still cr
 
 ABA payment links have no sandbox: even with a test key, a paid `aba_link` QR moves real money.
 
+To set one up, open ABA Mobile → ABA Merchant → Accept Payment, pick KHR or USD, tap the link icon and copy it (the first time, ABA asks you to accept its terms). Paste it under Connectors → ABA payment link, or paste it into a chat with the CamBill MCP connector (`connect_aba_payment_link`). A link takes one currency: make one for each. Personal merchants see this method first.
+
 ## Know it is paid
 
 Handle the `payment_intent.succeeded` [webhook](/docs/webhooks). To read the status instead:

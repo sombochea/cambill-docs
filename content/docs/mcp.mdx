@@ -36,13 +36,14 @@ Amounts are minor units with a currency code.
 | `list_transactions` | Money received, by settled date |
 | `search_products` | Products and prices |
 | `list_payment_terms` | Payment schedules |
+| `get_payment_setup` | Which payment methods are on, and the ABA payment link currencies set up |
 | `search_customers`, `get_customer` | Saved customers |
 
 Lists page with a cursor ([MCP pagination](https://modelcontextprotocol.io/specification/draft/server/utilities/pagination)): 10 rows by default, `limit` up to 50. While a reply has `next_cursor`, send it back as `cursor`. It works only for the query that made it.
 
 ## Write tools
 
-Only these five. There is no void, refund or delete, and only drafts can be edited.
+Only these six. There is no void, refund or delete, and only drafts can be edited.
 
 | Tool | Does |
 | --- | --- |
@@ -51,6 +52,7 @@ Only these five. There is no void, refund or delete, and only drafts can be edit
 | `apply_coupon` | Applies a coupon code to an issued invoice with no payment or discount yet. The total drops and the open payment link is replaced. In live mode it needs `confirmed_by_user`. |
 | `finalize_invoice` | Issues a draft. In live mode it needs `confirmed_by_user` and a verified merchant. |
 | `create_payment_intent` | Creates a payment link. It takes no money itself. |
+| `connect_aba_payment_link` | Saves the ABA payment link(s) you paste into the chat (USD, KHR or both) and switches the method on. Each link must be open and ask only for an amount. ABA links have no sandbox, so it always needs `confirmed_by_user`. `get_payment_setup` (read) shows what is on. |
 
 Every write takes an `idempotency_key`: retry with the same key and the record is made once. The audit log names the actor as an AI app.
 
