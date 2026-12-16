@@ -38,12 +38,13 @@ Amounts are minor units with a currency code.
 | `list_payment_terms` | Payment schedules |
 | `get_payment_setup` | Which payment methods are on, and the ABA payment link currencies set up |
 | `search_customers`, `get_customer` | Saved customers |
+| `list_campaigns`, `get_campaign`, `list_campaign_supporters` | Campaigns, what they raised, and their paid supporters |
 
 Lists page with a cursor ([MCP pagination](https://modelcontextprotocol.io/specification/draft/server/utilities/pagination)): 10 rows by default, `limit` up to 50. While a reply has `next_cursor`, send it back as `cursor`. It works only for the query that made it.
 
 ## Write tools
 
-Only these six. There is no void, refund or delete, and only drafts can be edited.
+Only these. There is no void, refund, archive or delete, and only draft invoices can be edited.
 
 | Tool | Does |
 | --- | --- |
@@ -53,6 +54,10 @@ Only these six. There is no void, refund or delete, and only drafts can be edite
 | `finalize_invoice` | Issues a draft. In live mode it needs `confirmed_by_user` and a verified merchant. |
 | `create_payment_intent` | Creates a payment link. It takes no money itself. |
 | `connect_aba_payment_link` | Saves the ABA payment link(s) you paste into the chat (USD, KHR or both) and switches the method on. Each link must be open and ask only for an amount. ABA links have no sandbox, so it always needs `confirmed_by_user`. `get_payment_setup` (read) shows what is on. |
+| `create_campaign` | Creates a **draft** campaign page (experimental, needs the `campaigns` flag). The cover, colours and theme are set in the dashboard. |
+| `update_campaign` | Replaces a campaign's content. Send the whole campaign; anything left out goes back to its default. |
+| `publish_campaign` | Puts the page live and returns `page_url`. In live mode it needs `confirmed_by_user` and a verified merchant. |
+| `end_campaign` | Stops the page taking contributions. It always needs `confirmed_by_user`. |
 
 Every write takes an `idempotency_key`: retry with the same key and the record is made once. The audit log names the actor as an AI app.
 

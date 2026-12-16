@@ -1008,7 +1008,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `customer_tax_id` | string |  |  |
 | `external_id` | string |  |  |
 | `hosted_invoice_url` | string |  | The payer's page; present once issued |
-| `preview_url` | string |  | A read-only page to check a draft before issuing it; present only on drafts, expires after 24 hours and stops working once the invoice is issued. Anyone with the link can read the draft, so share it only with people who may see it. |
+| `preview_url` | string |  | A read-only page to check a draft before issuing it; present only on drafts and expires after 24 hours. It stays readable if the invoice is issued meanwhile, but never takes a payment. Anyone with the link can read the invoice, so share it only with people who may see it. |
 | `payment_intent_id` | string |  |  |
 | `suspended` | boolean |  |  |
 | `reports` | integer |  |  |
