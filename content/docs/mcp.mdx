@@ -31,7 +31,7 @@ Amounts are minor units with a currency code.
 | --- | --- |
 | `whoami` | The connection, mode and permissions |
 | `list_merchants`, `get_merchant` | The merchants you shared |
-| `list_invoices`, `get_invoice` | Invoices; filter by status, text, customer, currency and date range. A draft has a `preview_url` |
+| `list_invoices`, `get_invoice` | Invoices; filter by status, text, customer, currency and date range. A draft has a `short_preview_url` (else `preview_url`); an issued invoice has `short_url` (else `hosted_invoice_url`) |
 | `list_payment_intents`, `get_payment_intent` | Payments and their status |
 | `list_transactions` | Money received, by settled date |
 | `search_products` | Products and prices |
@@ -52,7 +52,7 @@ Only these. There is no void, refund, archive or delete, and only draft invoices
 | `update_invoice` | Replaces a draft's content. Send the whole invoice; anything left out is cleared. An issued invoice cannot be changed. |
 | `apply_coupon` | Applies a coupon code to an issued invoice with no payment or discount yet. The total drops and the open payment link is replaced. In live mode it needs `confirmed_by_user`. |
 | `finalize_invoice` | Issues a draft. In live mode it needs `confirmed_by_user` and a verified merchant. |
-| `create_payment_intent` | Creates a payment link. It takes no money itself. |
+| `create_payment_intent` | Creates a payment link (`short_payment_link` first when short links are on). It takes no money itself. |
 | `connect_aba_payment_link` | Saves the ABA payment link(s) you paste into the chat (USD, KHR or both) and switches the method on. Each link must be open and ask only for an amount. ABA links have no sandbox, so it always needs `confirmed_by_user`. `get_payment_setup` (read) shows what is on. |
 | `create_campaign` | Creates a **draft** campaign page (experimental, needs the `campaigns` flag). The cover, colours and theme are set in the dashboard. |
 | `update_campaign` | Replaces a campaign's content. Send the whole campaign; anything left out goes back to its default. |
