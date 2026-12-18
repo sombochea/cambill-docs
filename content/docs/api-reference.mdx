@@ -951,6 +951,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `bank_tx_id` | string |  | The bank's reference; empty until paid |
 | `receipt_no` | string |  | Set when it settles, e.g. RC-20261120-D2KWSH3Q |
 | `receipt_url` | string |  | The hosted receipt page, with a PDF download, to pass on to your customer. Present once the payment succeeded. Anyone who has the link can view this receipt. |
+| `short_receipt_url` | string |  | A short address for `receipt_url`, when short links are on for the business. It can appear a moment after the payment settles, so it is not in the `payment_intent.succeeded` webhook; read it from the payment. |
 | `campaign_id` | string |  | The campaign a supporter paid through; omitted for other payments (experimental) |
 | `success_url` | string |  | As sent on create; omitted when unset |
 | `cancel_url` | string |  | As sent on create; omitted when unset |
@@ -1008,6 +1009,8 @@ Returns `200` ok. Errors: `400`, `429`.
 | `customer_tax_id` | string |  |  |
 | `external_id` | string |  |  |
 | `hosted_invoice_url` | string |  | The payer's page; present once issued |
+| `short_url` | string |  | A short address for `hosted_invoice_url`, when short links are on for the business. |
+| `short_preview_url` | string |  | A short address for `preview_url`; it expires with it. |
 | `preview_url` | string |  | A read-only page to check a draft before issuing it; present only on drafts and expires after 24 hours. It stays readable if the invoice is issued meanwhile, but never takes a payment. Anyone with the link can read the invoice, so share it only with people who may see it. |
 | `payment_intent_id` | string |  |  |
 | `suspended` | boolean |  |  |

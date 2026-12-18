@@ -1,0 +1,36 @@
+---
+title: "Short links"
+description: "Payment, receipt, invoice and portal links shortened and tracked in Linkone."
+status: experimental
+---
+
+CamBill can shorten the links it gives your customers (payment, receipt, invoice, customer portal and campaign) through [Linkone](https://linkone.cubis.tech). Each link carries a title and tags (`cambill`, the kind, the mode and a short hash of your business) so you can read the traffic in Linkone's analytics. If Linkone is off or unreachable, the full link is used.
+
+## Choose a workspace
+
+In **Settings → Integrations → Linkone short links**:
+
+- **Use CamBill's default**: the platform's own workspace, when the operator has set one.
+- **Use my Linkone workspace**: **Connect Linkone** signs you in at Linkone and lets you pick a workspace. No account yet? Choose **I have no Linkone account**, confirm the email Linkone sends, then connect. You can also paste a workspace ID and API key.
+- **Off**: no short links for this business.
+
+The key is stored encrypted and never shown again. **Test** reads one link from the workspace and changes nothing. **Disconnect** removes the key and asks Linkone to revoke it.
+
+## Where they appear
+
+| Link | Field | When it is made |
+|---|---|---|
+| Invoice | `short_url` on the invoice | When it is issued |
+| Invoice preview | `short_preview_url` on a draft | When you read or save the draft; it expires with the preview (24 hours) |
+| Receipt | `short_receipt_url` on the payment | Just after it settles, so not in the `payment_intent.succeeded` webhook; read the payment |
+| Campaign share | `short_share_url` on the supporter's receipt note | Just after it settles |
+| Payment link | `short_url` when you ask with `?short=true` | On request; it expires with the payment |
+| Customer portal | `short_link` when you issue with `?short=true` | On request; it expires after 7 days |
+
+Payment and portal links carry a secret, so they are shortened only when you ask, and the short link lapses.
+
+## Limits
+
+- Links already made keep working after you change or disconnect a workspace.
+- Only the business owner can change this.
+- Self-hosting: see `LINKONE_*` in the configuration reference.
