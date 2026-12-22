@@ -8,7 +8,7 @@ status: beta
 
 A snapshot is taken once a day (UTC), covers everything before 00:00 UTC of its `day`, and never changes. It names no merchant, customer or payer. No API key; 120 requests a minute per address.
 
-<Tabs items={["curl", "Node", "Go"]}>
+<Tabs items={["curl", "Node", "Go", "Rust"]}>
 <Tab value="curl">
 ```bash
 curl https://cambill.cubis.tech/v1/opendata
@@ -34,6 +34,13 @@ days, _ := cambill.ListOpenDataDays(ctx, nil)
 past, _ := cambill.GetOpenData(ctx, &cambill.OpenDataOptions{Day: days[3]})
 ```
 </Tab>
+<Tab value="Rust">
+```rust
+let latest = get_open_data(None).await?;
+let days = list_open_data_days(None).await?;
+let past = get_open_data(Some(&OpenDataOptions { day: Some(days[0].clone()), ..Default::default() })).await?;
+```
+</Tab>
 </Tabs>
 
 ## What is in it
@@ -47,7 +54,7 @@ past, _ := cambill.GetOpenData(ctx, &cambill.OpenDataOptions{Day: days[3]})
 ## What is left out
 
 - A method or currency used fewer than 5 times is not shown alone.
-- Until 5 merchants have settled a payment, money is left out (`volume_withheld`).
+- Until 5 merchants have settled a payment, money is left out (`volume_withheld`); `settling_merchants` counts how many have.
 - `agents` is left out (`agents.withheld`) until 5 people have connected an app. A tool called fewer than 5 times in 30 days counts under `other`. Older snapshots have no `agents`.
 - Live and test never mix.
 

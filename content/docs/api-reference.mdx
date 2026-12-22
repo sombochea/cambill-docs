@@ -588,7 +588,6 @@ Bills the customer by invoice each period, in advance. The first invoice is crea
 | `customer` | string |  |  |
 | `customer_external_id` | string |  |  |
 | `items` | object[] |  |  |
-| `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 | `days_until_due` | integer |  |  |
 | `auto_issue` | boolean |  | Issue each invoice as it is created |
 | `cancel_at_period_end` | boolean |  |  |
@@ -643,7 +642,6 @@ Returns `200` ok. Errors: `404`.
 | `customer` | string |  |  |
 | `customer_external_id` | string |  |  |
 | `items` | object[] |  |  |
-| `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 | `days_until_due` | integer |  |  |
 | `auto_issue` | boolean |  | Issue each invoice as it is created |
 | `cancel_at_period_end` | boolean |  |  |
@@ -712,6 +710,7 @@ Returns `200` ok. Errors: `403`, `409`.
 | Field | Type | Required | |
 | --- | --- | --- | --- |
 | `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. |
+| `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 
 Returns `200` the upgrade invoice as it would be: `lines`, `subtotal`, `tax_total`, `total`, `currency`, `items`, `proration_date`, `period_start`, `period_end`. nothing is saved.. Errors: `400`, `409`.
 
@@ -728,6 +727,7 @@ Invoices the difference for the time left in the current period: for each item t
 | Field | Type | Required | |
 | --- | --- | --- | --- |
 | `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. |
+| `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 
 Returns `201` the subscription, with `pending_update` naming the invoice to be paid.. Errors: `400`, `409`.
 
@@ -798,6 +798,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `methods` | object[] |  |  |
 | `merchant_growth` | object[] |  |  |
 | `volume_withheld` | boolean |  |  |
+| `settling_merchants` | integer |  | Merchants that have settled a payment in the mode, 0 included. A count only; money is shown from 5. |
 | `agents` | object |  | AI apps connected through MCP. Absent from snapshots taken before it existed. Counts only. |
 
 ### Product
@@ -857,6 +858,19 @@ Returns `200` ok. Errors: `400`, `429`.
 | `max_per_customer` | integer |  |  |
 | `first_time_only` | boolean |  |  |
 | `created_at` | string |  |  |
+
+### CouponRedemption
+
+| Field | Type | Required | |
+| --- | --- | --- | --- |
+| `invoice` | string |  |  |
+| `number` | string |  |  |
+| `status` | `open` \| `paid` \| `void` |  |  |
+| `customer_name` | string |  |  |
+| `currency` | string |  |  |
+| `discount` | integer |  | Minor units taken off |
+| `total` | integer |  |  |
+| `redeemed_at` | string or null |  |  |
 
 ### TaxRate
 
@@ -929,6 +943,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `prefix` | string |  | First characters of the token |
 | `token` | string |  | Shown once, on creation. |
 | `link` | string |  | The customer's permanent portal link, shown once. |
+| `short_link` | string |  | A short address for `link` when short links are on for the business; it expires after 7 days. Send `?short=false` to skip it. |
 | `created_at` | string or null |  |  |
 | `last_used_at` | string or null |  |  |
 | `revoked_at` | string or null |  |  |

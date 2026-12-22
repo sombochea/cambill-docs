@@ -4,7 +4,7 @@ description: "Payment and invoice analytics, a tax report and CSV exports for yo
 status: experimental
 ---
 
-**Finance** is in the dashboard (it is switched on per business). Payment figures come from settled payments, so they work with or without invoices. Invoice figures are worked out from what each invoice recorded when it was issued: its subtotal, discount, tax by rate and total. A report never recomputes, so it cannot disagree with an invoice.
+**Finance** is in the dashboard (it is switched on per business). Payment figures come from settled payments, so they work with or without invoices. Invoice figures are worked out from what each invoice recorded when it was issued: its subtotal, discount, tax by rate and total. Reports never recompute them.
 
 - For payments, a **period** is the settlement date. For invoices it is the issue date. Draft invoices are not sales. A voided invoice is shown in the register, marked, and left out of the totals.
 - Each **currency** is reported on its own. Dollars and riel are never added together.
@@ -31,4 +31,4 @@ Amounts are plain decimals in the invoice's currency. Cells that could run as a 
 
 ## What it is not
 
-These are reports of your invoices, with the data tax authorities ask for (sequential numbers, buyer and seller tax IDs, tax by rate). They do not file anything, and whether a format meets your country's rules is for you and your accountant to confirm.
+Reports carry sequential numbers, both tax IDs and tax by rate. They file nothing: confirm the format with your accountant.

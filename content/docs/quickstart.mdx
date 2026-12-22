@@ -18,7 +18,7 @@ Building on Next.js, Remix or TanStack Start and only need payments? Go to [Fram
 2. **Connectors → Bakong KHQR**: add an account ID and turn it on for **test** mode. This is how your customers will pay.
 3. Copy your **test API key** (`khpay_test_…`) from **API & webhooks**. Keep it on your server.
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -40,6 +40,14 @@ go get github.com/cubetiqlabs/cambill-sdk-go
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```bash
+cargo add cambill
+cargo add tokio --features full
+```
+
+</Tab>
 </Tabs>
 
 </Step>
@@ -49,7 +57,7 @@ go get github.com/cubetiqlabs/cambill-sdk-go
 
 Amounts are whole numbers in the smallest unit: `5000` is $50.00.
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -100,6 +108,31 @@ price, _ := client.Prices.Create(ctx, cambill.PriceInput{Product: product.ID, Cu
 Go examples drop the error checks to stay short. Check `err` in your code.
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+use cambill::resources::*;
+use cambill::*;
+
+let client = Client::from_env()?; // reads CAMBILL_API_KEY
+
+let customer = client.customers().create(&CustomerInput {
+    external_id: Some("user_42".into()),
+    name: Some("Sok Dara".into()),
+    email: Some("sok@example.com".into()),
+    ..Default::default()
+}).await?;
+let product = client.products().create(&ProductInput {
+    name: "Consulting day".into(),
+    external_id: Some("plan_consulting".into()),
+    ..Default::default()
+}).await?;
+let price = client.prices().create(&PriceInput::new(&product.id, Currency::Usd, 5000)).await?;
+```
+
+Rust examples run inside an `async fn` that returns `cambill::Result<()>`.
+
+</Tab>
 </Tabs>
 
 <Callout>
@@ -111,7 +144,7 @@ Customers and invoices are experimental and switched on per merchant. If a call 
 
 ### Issue an invoice
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -155,6 +188,21 @@ fmt.Println(invoice.Number, invoice.Total, invoice.HostedInvoiceURL)
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+let line = InvoiceLineInput { price: Some(price.id), quantity: 2, ..Default::default() };
+let draft = client.invoices().create(&InvoiceInput {
+    customer: Some(customer.id.clone()),
+    due_in_days: Some(14),
+    metadata: Some([("order_id".into(), "1001".into())].into()),
+    ..InvoiceInput::new(Currency::Usd, vec![line])
+}).await?;
+let invoice = client.invoices().finalize(&draft.id).await?;
+println!("{} {} {:?}", invoice.number, invoice.total, invoice.hosted_invoice_url);
+```
+
+</Tab>
 </Tabs>
 
 Send `hosted_invoice_url` to your customer. They see the invoice, pay it, and can download a PDF with a QR code.
@@ -166,7 +214,7 @@ Send `hosted_invoice_url` to your customer. They see the invoice, pay it, and ca
 
 Open the link and press **Pay**. In test mode the checkout has a **Simulate payment** button.
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -191,11 +239,19 @@ paid.Status // "paid"
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+let paid = client.invoices().retrieve(&invoice.id, None).await?;
+paid.status // InvoiceStatus::Paid
+```
+
+</Tab>
 </Tabs>
 
 In production, don't poll. Handle the [`invoice.paid` webhook](/docs/webhooks) instead:
 
-<Tabs items={["Node", "Go"]} groupId="lang" persist>
+<Tabs items={["Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="Node">
 
 ```ts
@@ -216,6 +272,18 @@ if err == nil && event.Type == cambill.EventInvoicePaid {
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+// body is the raw request body, signature the X-Cambill-Signature header.
+let event = construct_event(&VerifyWebhookInput::new(body, signature, secret))?;
+if event.r#type == EventType::InvoicePaid {
+    let invoice: Invoice = decode_event_data(&event)?;
+    println!("paid: {}", invoice.id);
+}
+```
+
+</Tab>
 </Tabs>
 
 </Step>
@@ -223,7 +291,7 @@ if err == nil && event.Type == cambill.EventInvoicePaid {
 
 ### Bill monthly
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -268,11 +336,30 @@ client.Subscriptions.Advance(ctx, sub.ID)
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+let monthly = client.prices().create(&PriceInput {
+    r#type: Some(PriceType::Recurring),
+    interval: Some(BillingInterval::Month),
+    ..PriceInput::new(&product.id, Currency::Usd, 900)
+}).await?;
+let subscription = client.subscriptions().create(&SubscriptionInput {
+    customer: Some(customer.id),
+    items: Some(vec![SubscriptionItem { price: monthly.id, quantity: 1 }]),
+    ..Default::default()
+}).await?;
+
+// Test mode only: bill next month now.
+client.subscriptions().advance(&subscription.id).await?;
+```
+
+</Tab>
 </Tabs>
 
 Each period is an invoice, and your customer pays each one from its link. Find subscriptions by your own ids, so you never need to store CamBill's:
 
-<Tabs items={["curl", "Node", "Go"]} groupId="lang" persist>
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
 
 ```bash
@@ -297,6 +384,18 @@ mine, _ := client.Subscriptions.List(ctx, &cambill.SubscriptionListParams{
 ```
 
 </Tab>
+<Tab value="Rust">
+
+```rust
+let mine = client.subscriptions().list(Some(&SubscriptionListParams {
+    product_external_id: Some("plan_consulting".into()),
+    status: Some(SubscriptionStatus::Active),
+    expand: Some("customer,items".into()),
+    ..Default::default()
+})).await?;
+```
+
+</Tab>
 </Tabs>
 
 </Step>
@@ -309,7 +408,7 @@ In the dashboard, **API & webhooks → Add sample data** creates a customer, a p
 ## Next
 
 - [Frameworks](/docs/frameworks): Next.js, Remix and TanStack Start.
-- [Node](/docs/sdk) and [Go](/docs/sdk-go) SDKs.
+- [Node](/docs/sdk), [Go](/docs/sdk-go) and [Rust](/docs/sdk-rust) SDKs.
 - [Webhooks](/docs/webhooks): get told when something happens.
 - [Conventions](/docs/conventions): idempotency, metadata, pagination.
 - [Going live](/docs/production).

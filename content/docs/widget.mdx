@@ -215,8 +215,6 @@ Pass `endpoint` (your route) and `body` in place of `intent` and `secret`. The c
 | `onError({ code, message })` | The checkout reported an error. |
 | `onClose` | The modal was closed. Closing never redirects. |
 
-The close button sits in a bar the loader draws above the frame, so the checkout's language and theme controls never sit under it and the frame cannot hide it.
-
 The redirect URL comes only from the payment (see [Bring the customer back](/docs/payments#bring-the-customer-back)), and the loader acts only on messages from CamBill's own frame, so another script on your page cannot send your customer elsewhere.
 
 ## What the page and the frame say to each other
@@ -255,7 +253,7 @@ if (status === "succeeded") await markOrderPaid(orderId)
 
 ## Staying up to date
 
-`/widget/v1/loader.js` is revalidated on every load (an `ETag` answer is a tiny `304`), so a release reaches your page on its next load, with no change in your code. The checkout inside the frame is always the current one. To freeze a release instead, pin it below.
+`/widget/v1/loader.js` is revalidated on each load, so releases reach your page without code changes. The checkout in the frame is always current.
 
 ## Pin a version
 

@@ -1,0 +1,78 @@
+---
+title: "Rust SDK"
+description: "cambill for Rust: async, typed, retries and idempotency built in."
+status: beta
+---
+
+```bash
+cargo add cambill
+```
+
+Rust 1.85+, on Tokio. Like the Node SDK, it is server only: the key is a secret. The KHQR and open data helpers take no key.
+
+## The client
+
+```rust
+use cambill::Client;
+
+let client = Client::new("khpay_test_…")?; // or Client::from_env(): CAMBILL_API_KEY, CAMBILL_BASE_URL
+```
+
+`Client::builder(key)` takes `base_url`, `timeout`, `max_retries` and `header`. Create one client and clone it: clones share the connection pool.
+
+## Resources
+
+`payment_intents()`, `customers()`, `products()`, `prices()`, `coupons()`, `tax_rates()`, `invoices()`, `subscriptions()`. Each has `create`, `retrieve`, `list` and `update` where the API has them, plus actions such as `payment_intents().status`, `invoices().finalize` and `subscriptions().advance` (test mode). Names follow the [API reference](/docs/api-reference). Amounts are `i64` minor units.
+
+```rust
+use cambill::Currency;
+use cambill::resources::PaymentIntentInput;
+
+let intent = client.payment_intents().create(&PaymentIntentInput {
+    external_id: Some("order_1001".into()),
+    ..PaymentIntentInput::new(1050, Currency::Usd)
+}).await?;
+println!("{:?}", intent.payment_link);
+```
+
+A status, currency or interval newer than your SDK arrives as `Other("…")` instead of an error.
+
+## What it does for you
+
+- **Idempotency.** Every POST carries an `Idempotency-Key`: a random one, or yours with `client.with_idempotency_key("order_1001")`. It is reused on each retry. Use one key per operation.
+- **Retries.** 429, 5xx and network errors are retried with backoff (and `Retry-After`), up to the retry limit.
+- **Errors.** A refused call returns `Error::Api` with `status`, `title`, `message` and `trace_id`. Any other variant means the API gave no usable answer.
+- **Redirects.** Never followed, so the key cannot leak to another host.
+
+```rust
+match client.payment_intents().retrieve("pi_test_…").await {
+    Ok(intent) => println!("{:?}", intent.status),
+    Err(Error::Api(e)) => eprintln!("{} {:?} {:?}", e.status, e.title, e.trace_id),
+    Err(e) => return Err(e),
+}
+```
+
+## Webhooks
+
+`construct_event` checks the signature on the raw body and parses the event. It works with any web framework: pass it the body's bytes, before any JSON parsing. See [Webhooks](/docs/webhooks) for every event.
+
+```rust
+use cambill::resources::Invoice;
+use cambill::{EventType, VerifyWebhookInput, construct_event, decode_event_data};
+
+// body is the raw request body, signature the X-Cambill-Signature header.
+pub fn handle(body: &[u8], signature: &str, secret: &str) -> cambill::Result<()> {
+    let event = construct_event(&VerifyWebhookInput::new(body, signature, secret))?;
+    if event.r#type == EventType::InvoicePaid {
+        let invoice: Invoice = decode_event_data(&event)?;
+        println!("paid: {}", invoice.id);
+    }
+    Ok(())
+}
+```
+
+Answer 400 on `Error::InvalidSignature`. Deliveries can repeat, so make your handler idempotent.
+
+## KHQR
+
+`khqr_image_url` and `render_khqr` (SVG or PNG) draw the standard card. See [KHQR cards](/docs/khqr).

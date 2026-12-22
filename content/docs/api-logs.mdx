@@ -3,7 +3,7 @@ title: "API logs"
 description: "See what your integration sent, what came back, and what the bank said."
 ---
 
-When a call fails, find it in **Dashboard → Developers → API logs**. Each entry shows the request, the response, the error, and a timeline of every other call in the same trace.
+**Dashboard → Developers → API logs** shows each request, its response, its error and the other calls in the same trace.
 
 ## Find a request
 
@@ -19,11 +19,9 @@ curl -i https://cambill.cubis.tech/v1/payment-intents \
 
 Send your own 32-character hex `X-Trace-ID` to line CamBill's logs up with yours.
 
-Without a date filter the list covers the last 7 days. Searching an id looks through everything still kept.
+The list shows 7 days. An ID search covers everything kept.
 
 ## Who made each call
-
-Open a call to see who made it.
 
 | Caller | What you see |
 | --- | --- |
@@ -32,7 +30,7 @@ Open a call to see who made it.
 | A payer | A code such as `payer_9f2c41d07a6be315`, and no address or browser. |
 | CamBill itself | `system` and the job's name, such as `reconciler` or `webhook-worker`. |
 
-CamBill's call to a bank shows whoever caused it. A key that was refused shows its fingerprint too, so you can tell which key is failing.
+A bank call shows whoever caused it. A refused key shows its fingerprint.
 
 ## One payment, one trace
 
@@ -45,7 +43,7 @@ A payment's later calls are filed under the trace of the request that created it
 | `span_id` | This call. |
 | `parent_span_id` | The call that led to it. |
 
-Searching a `trace_id` or a `request_id` finds the record. An invoice's payment stays in the invoice's trace. A subscription starts a new trace for each billing period. Records made before this release have only their own `trace_id`.
+Searching a `trace_id` or a `request_id` finds the record. An invoice's payment stays in the invoice's trace. A subscription starts a new trace for each billing period.
 
 ## Where the fault is
 
@@ -60,14 +58,14 @@ Searching a `trace_id` or a `request_id` finds the record. An invoice's payment 
 
 By default: the payment-intent, invoice and subscription APIs, a payer's checkout actions, bank pushbacks, calls to banks and providers, webhook delivery attempts, and any server error. The customer and catalogue APIs, status polling and dashboard changes are recorded only if the platform operator turns them on. Logs are kept for 30 days by default and never more than 90.
 
-Logging is a debugging aid. It never slows or fails your request, and under heavy load an entry can be missing. Use [webhooks](/docs/webhooks) and the API itself, not the logs, as your record of what happened.
+Logs are for debugging and can miss entries under load. Rely on [webhooks](/docs/webhooks) and the API for what happened.
 
 ## What is removed
 
-Values are cleaned before they are stored, so neither you nor CamBill can read them back.
+Values are removed before storage and cannot be recovered.
 
 - **Secrets** (API keys, client secrets, tokens, signatures) show as `[REDACTED fp:1a2b3c4d]`. The same value always has the same fingerprint, so you can tell whether two requests used the same key. Passwords and card data have no fingerprint.
-- **Personal data** is masked: `s***@example.com`, `***5678`, `S*** C***`. A payer's IP address and browser are never recorded. Instead a payer's calls carry a code such as `payer_9f2c41d07a6be315`: the same visitor to your business gets the same code, so you can follow their steps, and no other business sees that code.
+- **Personal data** is masked: `s***@example.com`, `***5678`, `S*** C***`. A payer's IP address and browser are never recorded. Their `payer_…` code stays the same within your business only.
 - **Anything that is not JSON or a form**, or is very large, is not stored. You see a note saying so.
 
 Free text, such as a description or your own metadata, is cleaned only where it matches something recognised. Never put secrets or sensitive personal data in it.

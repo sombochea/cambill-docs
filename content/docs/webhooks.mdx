@@ -5,7 +5,7 @@ description: "Get told when something happens, and check that it really came fro
 
 Set your endpoint in **API & webhooks**. CamBill sends a `POST` with JSON and retries failures with backoff.
 
-The same page lists every delivery of the last 90 days. Open one to see the event sent and each attempt: when it ran, how your endpoint answered and how long it took. Secrets in your endpoint's address are removed before it is saved.
+The same page lists 90 days of deliveries, with each attempt's time, response and duration. Secrets in your endpoint URL are removed.
 
 ```json
 { "id": "evt_…", "type": "invoice.paid", "created_at": "2026-12-01T09:30:00Z", "data": { "id": "inv_test_…", "status": "paid", "total": 10000 } }
@@ -39,7 +39,7 @@ Every event has the same envelope: `id` (unique, use it to ignore a repeat), `ty
 
 ## Subscription events carry the whole subscription
 
-An external system that bills through CamBill should not need a second call to understand an event. Every `subscription.*` event's `data` is the subscription as the API returns it, plus:
+Every `subscription.*` event's `data` is the subscription as the API returns it, plus:
 
 - `customer_details`: `{ id, external_id, name, email, phone }`. `external_id` is **your** id for the customer.
 - `items[]`: each item's `price`, `quantity`, `unit_amount`, `currency`, `interval`, `nickname` and its `product` `{ id, external_id, name }`. `product.external_id` is **your** id for the plan.

@@ -30,6 +30,7 @@
     "api-reference",
     "sdk",
     "sdk-go",
+    "sdk-rust",
     "conventions",
     "errors"
   ]

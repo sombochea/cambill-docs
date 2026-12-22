@@ -10,7 +10,7 @@ Connect an AI app to CamBill over the [Model Context Protocol](https://modelcont
 https://cambill.cubis.tech/v1/mcp
 ```
 
-Sign-in is OAuth 2.1; there is no API key. The `mcp` feature is on per business. Without it, the connect screen offers **Request access** and CamBill reviews the request. A new account with no merchant sets one up on the connect screen (one field), and MCP is on for it.
+Sign-in uses OAuth 2.1, with no API key. MCP is enabled per business: if yours isn't, choose **Request access** on the connect screen. A new account creates its merchant there, with MCP on.
 
 ## Connect
 
@@ -21,11 +21,11 @@ Sign-in is OAuth 2.1; there is no API key. The `mcp` feature is on per business.
    - **Permissions:** *Read* is on. *Create invoices and payment links* is off until you tick it.
 3. Allow.
 
-Disconnect in **Settings → Security → Connected apps**. Access ends at once.
+Disconnect in **Settings → Security → Connected apps**.
 
 ## Read tools
 
-Amounts are minor units with a currency code.
+Tools take amounts as you say them, in `*_major` strings: `"100"` is 100 KHR, `"12.50"` is 12.50 USD. Results carry integer minor units (USD cents, KHR riel) and a `*_display` text.
 
 | Tool | Returns |
 | --- | --- |
@@ -44,16 +44,16 @@ Lists page with a cursor ([MCP pagination](https://modelcontextprotocol.io/speci
 
 ## Write tools
 
-Only these. There is no void, refund, archive or delete, and only draft invoices can be edited.
+No void, refund, archive or delete. Only drafts can be edited.
 
 | Tool | Does |
 | --- | --- |
-| `create_invoice` | Creates a **draft**. It matches a saved customer or saves a new one, and prices a line named like a product from the catalogue. Takes a `coupon` code or a one-off `discount_percent` / `discount_amount` (not both). |
+| `create_invoice` | Creates a **draft**. It matches a saved customer or saves a new one, and prices a line named like a product from the catalogue. Takes a `coupon` code or a one-off `discount_percent` / `discount_amount_major` (not both). |
 | `update_invoice` | Replaces a draft's content. Send the whole invoice; anything left out is cleared. An issued invoice cannot be changed. |
 | `apply_coupon` | Applies a coupon code to an issued invoice with no payment or discount yet. The total drops and the open payment link is replaced. In live mode it needs `confirmed_by_user`. |
 | `finalize_invoice` | Issues a draft. In live mode it needs `confirmed_by_user` and a verified merchant. |
 | `create_payment_intent` | Creates a payment link (`short_payment_link` first when short links are on). It takes no money itself. |
-| `connect_aba_payment_link` | Saves the ABA payment link(s) you paste into the chat (USD, KHR or both) and switches the method on. Each link must be open and ask only for an amount. ABA links have no sandbox, so it always needs `confirmed_by_user`. `get_payment_setup` (read) shows what is on. |
+| `connect_aba_payment_link` | Saves the ABA payment link(s) you paste into the chat (USD, KHR or both) and switches the method on. Each link must be open and ask only for an amount. ABA links have no sandbox, so it always needs `confirmed_by_user`. In live mode it only sets a link where none is saved: replacing one is refused, and the owner changes it in Settings → Connectors. `get_payment_setup` (read) shows what is on. |
 | `create_campaign` | Creates a **draft** campaign page (experimental, needs the `campaigns` flag). The cover, colours and theme are set in the dashboard. |
 | `update_campaign` | Replaces a campaign's content. Send the whole campaign; anything left out goes back to its default. |
 | `publish_campaign` | Puts the page live and returns `page_url`. In live mode it needs `confirmed_by_user` and a verified merchant. |
@@ -73,7 +73,7 @@ Every write takes an `idempotency_key`: retry with the same key and the record i
 
 ## Limits and safety
 
-- Access tokens last one hour. A refresh token used twice ends the connection.
+- A connection lasts until you disconnect it. Access tokens last one hour. A refresh token used again more than a minute later ends the connection.
 - 120 requests a minute per connection.
 - Every request re-checks the connection, the owner and the `mcp` feature.
 - Request logs keep the method and tool name only, never arguments or results.
