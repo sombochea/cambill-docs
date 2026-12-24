@@ -11,20 +11,26 @@ Base URL `https://cambill.cubis.tech`. Send your key in `X-API-Key`. The machine
 
 `POST /v1/payment-intents`
 
-Idempotent on `external_id`. The response carries a validated `qr_string` for the Bakong connector, or for the method named in `qr_method` (`abapay_khqr` and `aba_link` are fetched from the bank first).
+An `external_id` you used before does not create a second payment:
+
+- **Open or paid:** that payment is returned with `reused: true` and a `warning`. Another amount or currency is `409`.
+- **Expired:** `409 Payment Expired`. Send `reissue: true` to create a new payment with the same `external_id`.
+
+The response carries a validated `qr_string` for the Bakong connector, or for the method named in `qr_method` (`abapay_khqr` and `aba_link` are fetched from the bank first).
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `amount` | integer | yes | Minor units |
+| `amount` | integer | yes | Minor units: 1050 is $10.50, 4000 is ៛4,000. At most 99,999,999 major units. At least 1. |
 | `currency` | `USD` \| `KHR` | yes |  |
-| `external_id` | string |  |  |
-| `customer_id` | string |  |  |
-| `description` | string |  |  |
-| `metadata` | string |  |  |
-| `expires_in` | integer |  | Minutes |
+| `external_id` | string |  | Your own reference, such as an order number. Plain text; case matters. Made for you when left out. Only one payment can hold it at a time, per business and mode. Up to 30 characters. |
+| `reissue` | boolean |  | When `external_id` belongs to an expired payment, create a new payment with it. Has no effect on an open or paid payment. The amount and other fields can differ from the expired one. Default `false`. |
+| `customer_id` | string |  | Your own id for the customer, returned as sent. Up to 255 characters. |
+| `description` | string |  | Shown to the payer. Up to 120 characters. |
+| `metadata` | string |  | Your own notes, as one string. Returned as sent, never shown to the payer. Up to 500 characters. |
+| `expires_in` | integer |  | Minutes until the payment expires. 5 to 43,200. Default `1440`. |
 | `qr_method` | `bakong_khqr` \| `abapay_khqr` \| `aba_link` |  | Return this method's QR with the new payment: the server fetches it from the bank before answering. If the method is not enabled or the bank cannot answer, the payment is still created, without `qr_string` and with `qr_error`. Omitted: the Bakong QR, when that connector is on. `aba_link` has no sandbox, so in test mode it moves real money. |
-| `success_url` | string |  | Where the payer returns after paying, on the hosted checkout and in the widget. https only, without credentials or a #fragment, and its origin must be listed in Checkout settings (return origins or embed origins), or the request fails with 400. The payer arrives with only `?payment_intent=<id>` added: read the status from the API or the webhook before fulfilling. |
-| `cancel_url` | string |  | Where the payer returns on cancel or expiry. Same rules as success_url. |
+| `success_url` | string |  | Where the payer returns after paying, on the hosted checkout and in the widget. https only, without credentials or a #fragment, and its origin must be listed in Checkout settings (return origins or embed origins), or the request fails with 400. The payer arrives with only `?payment_intent=<id>` added: read the status from the API or the webhook before fulfilling. Up to 500 characters. |
+| `cancel_url` | string |  | Where the payer returns on cancel or expiry. Same rules as success_url. Up to 500 characters. |
 
 Returns `201` created. Errors: `400`, `401`, `409`, `429`.
 
@@ -60,19 +66,19 @@ Idempotent on `external_id`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `external_id` | string |  |  |
+| `external_id` | string |  | Your own reference. Plain text. A second create with it returns the same invoice. Up to 30 characters. |
 | `customer` | string |  | A saved customer's id. Their name, email and phone are copied onto the invoice. |
 | `customer_external_id` | string |  | Or your own id for a saved customer. |
-| `customer_name` | string |  |  |
-| `customer_email` | string |  |  |
-| `customer_phone` | string |  |  |
-| `customer_tax_id` | string |  | Copied from the saved customer when you send `customer`. |
+| `customer_name` | string |  | No links, domains or chat handles. Up to 120 characters. |
+| `customer_email` | string |  | Up to 254 characters. |
+| `customer_phone` | string |  | 6 to 15 digits, optionally starting with `+`. |
+| `customer_tax_id` | string |  | Copied from the saved customer when you send `customer`. Up to 40 characters. |
 | `currency` | `USD` \| `KHR` | yes |  |
-| `lines` | object[] | yes |  |
-| `memo` | string |  |  |
-| `due_in_days` | integer |  |  |
+| `lines` | object[] | yes | 1 to 50 items. |
+| `memo` | string |  | Printed on the invoice. No links, domains or chat handles. Up to 500 characters. |
+| `due_in_days` | integer |  | Days after issue. 0 means no due date. 0 to 3,650. |
 | `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
-| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
+| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. 1 to 12 items. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
 | `discount` | object |  | A one-off discount taken off before tax. Give `percent_bps` (1000 is 10%) or `amount_off`, not both, and not together with `coupon`. Draft invoices only. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
@@ -86,7 +92,7 @@ Returns `201` created. Errors: `400`, `403`, `409`.
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `inv` | path | string |  |
-| `expand` | query | `customer` | Include the saved customer |
+| `expand` | query | `customer` | Include the saved customer. |
 
 Returns `200` ok. Errors: `404`.
 
@@ -100,19 +106,19 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `external_id` | string |  |  |
+| `external_id` | string |  | Your own reference. Plain text. A second create with it returns the same invoice. Up to 30 characters. |
 | `customer` | string |  | A saved customer's id. Their name, email and phone are copied onto the invoice. |
 | `customer_external_id` | string |  | Or your own id for a saved customer. |
-| `customer_name` | string |  |  |
-| `customer_email` | string |  |  |
-| `customer_phone` | string |  |  |
-| `customer_tax_id` | string |  | Copied from the saved customer when you send `customer`. |
+| `customer_name` | string |  | No links, domains or chat handles. Up to 120 characters. |
+| `customer_email` | string |  | Up to 254 characters. |
+| `customer_phone` | string |  | 6 to 15 digits, optionally starting with `+`. |
+| `customer_tax_id` | string |  | Copied from the saved customer when you send `customer`. Up to 40 characters. |
 | `currency` | `USD` \| `KHR` | yes |  |
-| `lines` | object[] | yes |  |
-| `memo` | string |  |  |
-| `due_in_days` | integer |  |  |
+| `lines` | object[] | yes | 1 to 50 items. |
+| `memo` | string |  | Printed on the invoice. No links, domains or chat handles. Up to 500 characters. |
+| `due_in_days` | integer |  | Days after issue. 0 means no due date. 0 to 3,650. |
 | `payment_terms` | string |  | A built-in schedule (`due_on_receipt`, `net_15`, `net_30`, `net_60`, `deposit_50`, `split_25_25_50`) or the id of a template you saved in the dashboard (`ptt_...`). Send this or `terms`, not both. Omit for one payment in full. |
-| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. |
+| `terms` | object[] |  | Installments. `bps` (hundredths of a percent) must add up to exactly 10000; the last installment takes any rounding remainder. `due_in_days` counts from issue and never goes backwards. Not for subscription or upgrade invoices. 1 to 12 items. |
 | `coupon` | string |  | A coupon id or code. It must qualify now and is used up when the invoice is issued (the rules are checked again then). An unknown id or code answers 400. |
 | `discount` | object |  | A one-off discount taken off before tax. Give `percent_bps` (1000 is 10%) or `amount_off`, not both, and not together with `coupon`. Draft invoices only. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
@@ -186,8 +192,8 @@ Returns `201` created.
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `inv` | path | string |  |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
 
 Returns `200` ok.
 
@@ -211,11 +217,11 @@ Returns `200` ok.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `external_id` | string |  | Your own id; letters, digits and _ . : @ - |
-| `name` | string |  |  |
-| `email` | string |  |  |
-| `phone` | string |  | Digits, optionally starting with +, 6 to 15 long |
-| `tax_id` | string |  | Their tax registration number (VAT TIN), printed on their invoices. |
+| `external_id` | string |  | Your own id for them. Must be unique. Letters, digits and `_ . : @ -`. Up to 64 characters. |
+| `name` | string |  | Plain text. Up to 120 characters. |
+| `email` | string |  | Up to 254 characters. |
+| `phone` | string |  | 6 to 15 digits, optionally starting with `+`. Spaces, dashes and brackets are removed. |
+| `tax_id` | string |  | Their tax registration number (VAT TIN), printed on their invoices. Up to 40 characters. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `201` created. Errors: `400`, `403`, `409`.
@@ -226,11 +232,11 @@ Returns `201` created. Errors: `400`, `403`, `409`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
-| `external_id` | query | string | Exact match on your own id |
-| `email` | query | string | Exact match |
-| `q` | query | string | Prefix search on id, external id, name, email and phone |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
+| `external_id` | query | string | Exact match on your own id. |
+| `email` | query | string | Exact match. |
+| `q` | query | string | Prefix search on id, external id, name, email and phone. |
 
 Returns `200` ok.
 
@@ -254,11 +260,11 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `external_id` | string |  | Your own id; letters, digits and _ . : @ - |
-| `name` | string |  |  |
-| `email` | string |  |  |
-| `phone` | string |  | Digits, optionally starting with +, 6 to 15 long |
-| `tax_id` | string |  | Their tax registration number (VAT TIN), printed on their invoices. |
+| `external_id` | string |  | Your own id for them. Must be unique. Letters, digits and `_ . : @ -`. Up to 64 characters. |
+| `name` | string |  | Plain text. Up to 120 characters. |
+| `email` | string |  | Up to 254 characters. |
+| `phone` | string |  | 6 to 15 digits, optionally starting with `+`. Spaces, dashes and brackets are removed. |
+| `tax_id` | string |  | Their tax registration number (VAT TIN), printed on their invoices. Up to 40 characters. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `200` ok. Errors: `404`, `409`.
@@ -307,9 +313,9 @@ Returns `204` revoked. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `description` | string |  |  |
-| `external_id` | string |  |  |
+| `name` | string | yes | Plain text. Up to 120 characters. |
+| `description` | string |  | Plain text. Up to 500 characters. |
+| `external_id` | string |  | Your own id, such as a SKU. Letters, digits and `_ . : @ -`. Up to 64 characters. |
 | `active` | boolean |  | Archive a product with false. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
@@ -321,9 +327,9 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
-| `q` | query | string | Prefix search |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
+| `q` | query | string | Prefix search. |
 | `active` | query | boolean |  |
 
 Returns `200` ok.
@@ -348,9 +354,9 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `description` | string |  |  |
-| `external_id` | string |  |  |
+| `name` | string | yes | Plain text. Up to 120 characters. |
+| `description` | string |  | Plain text. Up to 500 characters. |
+| `external_id` | string |  | Your own id, such as a SKU. Letters, digits and `_ . : @ -`. Up to 64 characters. |
 | `active` | boolean |  | Archive a product with false. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
@@ -366,13 +372,13 @@ A price's amount never changes. To charge a different amount, create a new price
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `product` | string | yes |  |
+| `product` | string | yes | A product id, `prod_…`. |
 | `currency` | `USD` \| `KHR` | yes |  |
-| `unit_amount` | integer | yes | Minor units |
-| `type` | `one_time` \| `recurring` |  |  |
-| `interval` | `day` \| `week` \| `month` \| `year` |  | Required for recurring |
-| `interval_count` | integer |  |  |
-| `nickname` | string |  |  |
+| `unit_amount` | integer | yes | Minor units: 1050 is $10.50. At most 99,999,999 major units. At least 1. |
+| `type` | `one_time` \| `recurring` |  | Default `one_time`. |
+| `interval` | `day` \| `week` \| `month` \| `year` |  | Required for a recurring price. |
+| `interval_count` | integer |  | Up to 365 days, 52 weeks, 36 months or 5 years. At least 1. Default `1`. |
+| `nickname` | string |  | Plain text. Up to 80 characters. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `201` created. Errors: `400`, `403`.
@@ -383,9 +389,9 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
-| `q` | query | string | Prefix search |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
+| `q` | query | string | Prefix search. |
 | `active` | query | boolean |  |
 | `product` | query | string |  |
 | `type` | query | `one_time` \| `recurring` |  |
@@ -412,8 +418,8 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `active` | boolean |  |  |
-| `nickname` | string |  |  |
+| `active` | boolean |  | Archive a price with false. |
+| `nickname` | string |  | Plain text. Up to 80 characters. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 
 Returns `200` ok. Errors: `400`, `404`.
@@ -426,20 +432,20 @@ Returns `200` ok. Errors: `400`, `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `code` | string |  | What a customer or you type to use it. Stored in capitals, unique. A coupon can also be named by its id. |
-| `percent_bps` | integer |  | 1000 = 10% |
-| `amount_off` | integer |  | Minor units |
+| `name` | string | yes | Plain text. Up to 80 characters. |
+| `code` | string |  | What a customer or you type to use it. Letters, digits, `_` and `-`; stored in capitals. Must be unique. 3 to 32 characters. |
+| `percent_bps` | integer |  | 1000 = 10%. 1 to 9,999. |
+| `amount_off` | integer |  | Minor units. At least 1. |
 | `currency` | `USD` \| `KHR` |  |  |
-| `duration` | `once` \| `forever` \| `repeating` |  |  |
-| `duration_months` | integer |  |  |
-| `max_redemptions` | integer |  | 0 means no limit |
-| `redeem_by` | string |  |  |
-| `min_subtotal` | integer |  | Minor units; needs currency. The invoice must reach it before discount. |
-| `products` | string[] |  | Only lines for these products are discounted. Leave out for all lines. |
-| `max_per_customer` | integer |  | 0 means no limit. Needs a saved customer on the invoice. |
+| `duration` | `once` \| `forever` \| `repeating` |  | Default `once`. |
+| `duration_months` | integer |  | Required when duration is repeating. 1 to 36. |
+| `max_redemptions` | integer |  | 0 means no limit. 0 to 1,000,000. |
+| `redeem_by` | string |  | Must be in the future. |
+| `min_subtotal` | integer |  | Minor units; needs currency. The invoice must reach it before discount. At least 0. |
+| `products` | string[] |  | Only lines for these products are discounted. Leave out for all lines. Up to 50 items. |
+| `max_per_customer` | integer |  | 0 means no limit. Needs a saved customer on the invoice. 0 to 1,000. |
 | `first_time_only` | boolean |  | Only for a customer with no issued invoice yet. Needs a saved customer. |
-| `starts_at` | string |  |  |
+| `starts_at` | string |  | Must be before redeem_by. |
 
 Returns `201` created. Errors: `400`, `403`.
 
@@ -449,9 +455,9 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
-| `q` | query | string | Prefix search |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
+| `q` | query | string | Prefix search. |
 | `active` | query | boolean |  |
 
 Returns `200` ok.
@@ -476,15 +482,15 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string |  |  |
+| `name` | string |  | Up to 80 characters. |
 | `active` | boolean |  |  |
-| `max_redemptions` | integer |  | 0 for no limit. Cannot go below the times it was used. |
+| `max_redemptions` | integer |  | 0 for no limit. Cannot go below the times it was used. 0 to 1,000,000. |
 | `redeem_by` | string |  | Must be in the future. |
 | `clear_redeem_by` | boolean |  | Remove the redeem_by date. |
-| `code` | string |  |  |
-| `min_subtotal` | integer |  |  |
-| `products` | string[] |  |  |
-| `max_per_customer` | integer |  |  |
+| `code` | string |  | 3 to 32 characters. |
+| `min_subtotal` | integer |  | Minor units. At least 0. |
+| `products` | string[] |  | Up to 50 items. |
+| `max_per_customer` | integer |  | 0 means no limit. 0 to 1,000. |
 | `first_time_only` | boolean |  |  |
 | `starts_at` | string |  |  |
 | `clear_starts_at` | boolean |  |  |
@@ -500,8 +506,8 @@ The issued invoices that used the coupon, newest first.
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `cpn` | path | string |  |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
 
 Returns `200` ok. Errors: `404`.
 
@@ -515,10 +521,10 @@ A rate's percentage and whether it is inclusive never change. Create a new rate 
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `percent_bps` | integer | yes | 1000 = 10% |
-| `inclusive` | boolean |  | The price already includes this tax |
-| `is_default` | boolean |  | Applied to lines that name no tax |
+| `name` | string | yes | Plain text. Up to 40 characters. |
+| `percent_bps` | integer | yes | 1000 = 10%. 0 to 10,000. |
+| `inclusive` | boolean |  | The price already includes this tax. |
+| `is_default` | boolean |  | Applied to lines that name no tax. |
 
 Returns `201` created. Errors: `400`, `403`.
 
@@ -528,9 +534,9 @@ Returns `201` created. Errors: `400`, `403`.
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
-| `q` | query | string | Prefix search |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
+| `q` | query | string | Prefix search. |
 | `active` | query | boolean |  |
 
 Returns `200` ok.
@@ -555,8 +561,8 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `name` | string |  |  |
-| `percent_bps` | integer |  | Two decimals: 1000 is 10%. |
+| `name` | string |  | Up to 40 characters. |
+| `percent_bps` | integer |  | Two decimals: 1000 is 10%. 0 to 10,000. |
 | `inclusive` | boolean |  |  |
 | `active` | boolean |  |  |
 | `is_default` | boolean |  |  |
@@ -585,11 +591,11 @@ Bills the customer by invoice each period, in advance. The first invoice is crea
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `customer` | string |  |  |
-| `customer_external_id` | string |  |  |
-| `items` | object[] |  |  |
-| `days_until_due` | integer |  |  |
-| `auto_issue` | boolean |  | Issue each invoice as it is created |
+| `customer` | string |  | A customer id, `cus_…`. |
+| `customer_external_id` | string |  | Or your own id for the customer. |
+| `items` | object[] |  | 1 to 20 items. |
+| `days_until_due` | integer |  | Days a customer has to pay each invoice. 0 to 90. Default `14`. |
+| `auto_issue` | boolean |  | Issue each invoice as it is created. Default `true`. |
 | `cancel_at_period_end` | boolean |  |  |
 | `start_date` | string |  | On create, when the subscription starts (default now). A future date, up to a year ahead, bills nothing until it arrives. A past date backdates the first period, which must not have ended yet. Refused on update. |
 | `coupon` | string |  | A coupon id or code, on create. It discounts the periods its duration covers (once, N months, forever) and is used up once, by the first invoice. |
@@ -605,14 +611,14 @@ Filters combine (all must match). An id or external id that matches nothing give
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). |
-| `limit` | query | integer |  |
+| `page` | query | integer | 1-based page number. Effective offset is clamped to 10000 (`(page - 1) * limit <= 10000`). 1 to 10,001. Default `1`. |
+| `limit` | query | integer | 1 to 100. Default `50`. |
 | `customer` | query | string | A customer's CamBill id. |
 | `customer_external_id` | query | string | Your own id for the customer. |
 | `product` | query | string | A product's CamBill id: subscriptions with an item for any of its prices. |
 | `product_external_id` | query | string | Your own id for the product. The usual way for another system to pull its subscriptions. |
 | `price` | query | string |  |
-| `coupon` | query | string | A coupon id or code |
+| `coupon` | query | string | A coupon id or code. |
 | `status` | query | `active` \| `paused` \| `canceled` |  |
 | `expand` | query | `customer` \| `items` \| `customer,items` | `customer` and/or `items`: the same full object webhooks carry (`customer_details`, and items with their price and product). |
 
@@ -639,11 +645,11 @@ Returns `200` ok. Errors: `404`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `customer` | string |  |  |
-| `customer_external_id` | string |  |  |
-| `items` | object[] |  |  |
-| `days_until_due` | integer |  |  |
-| `auto_issue` | boolean |  | Issue each invoice as it is created |
+| `customer` | string |  | A customer id, `cus_…`. |
+| `customer_external_id` | string |  | Or your own id for the customer. |
+| `items` | object[] |  | 1 to 20 items. |
+| `days_until_due` | integer |  | Days a customer has to pay each invoice. 0 to 90. Default `14`. |
+| `auto_issue` | boolean |  | Issue each invoice as it is created. Default `true`. |
 | `cancel_at_period_end` | boolean |  |  |
 | `start_date` | string |  | On create, when the subscription starts (default now). A future date, up to a year ahead, bills nothing until it arrives. A past date backdates the first period, which must not have ended yet. Refused on update. |
 | `coupon` | string |  | A coupon id or code, on create. It discounts the periods its duration covers (once, N months, forever) and is used up once, by the first invoice. |
@@ -683,7 +689,7 @@ Returns `200` ok. Errors: `409`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `at_period_end` | boolean |  |  |
+| `at_period_end` | boolean |  | Default `false`. |
 
 Returns `200` ok. Errors: `409`.
 
@@ -709,7 +715,7 @@ Returns `200` ok. Errors: `403`, `409`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. |
+| `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. 1 to 20 items. |
 | `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 
 Returns `200` the upgrade invoice as it would be: `lines`, `subtotal`, `tax_total`, `total`, `currency`, `items`, `proration_date`, `period_start`, `period_end`. nothing is saved.. Errors: `400`, `409`.
@@ -726,7 +732,7 @@ Invoices the difference for the time left in the current period: for each item t
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. |
+| `items` | object[] | yes | The subscription's full new list of items, in the same currency and billing interval. 1 to 20 items. |
 | `proration_date` | string |  | The instant to price from, to the second. Send back the preview's, so the invoice is what was previewed. At most an hour old; leave it out for now. |
 
 Returns `201` the subscription, with `pending_update` naming the invoice to be paid.. Errors: `400`, `409`.
@@ -743,8 +749,8 @@ The merchant, amount and currency are read from the payload. A static KHQR has n
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `qr_string` | query | string | The KHQR payload, URL-encoded. At most 1024 bytes, with a valid checksum. |
-| `format` | query | `svg` \| `png` | `svg` is 300×450, `png` 600×900. |
+| `qr_string` | query | string | The KHQR payload, URL-encoded. At most 1024 bytes, with a valid checksum. Up to 1,024 characters. |
+| `format` | query | `svg` \| `png` | `svg` is 300×450, `png` 600×900. Default `svg`. |
 
 Returns `200` the card image. Errors: `400`, `429`.
 
@@ -761,7 +767,7 @@ Without `day` you get the newest snapshot. 120 requests a minute per client addr
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
 | `day` | query | string | A snapshot's day, `YYYY-MM-DD`. See `GET /v1/opendata/days`. |
-| `mode` | query | `live` \| `test` | `live` (default) or `test`. |
+| `mode` | query | `live` \| `test` | `live` (default) or `test`. Default `live`. |
 
 Returns `200` ok. Errors: `400`, `404`, `429`.
 
@@ -773,7 +779,7 @@ Newest first. **No API key.**
 
 | Parameter | In | Type | |
 | --- | --- | --- | --- |
-| `mode` | query | `live` \| `test` | `live` (default) or `test`. |
+| `mode` | query | `live` \| `test` | `live` (default) or `test`. Default `live`. |
 
 Returns `200` ok. Errors: `400`, `429`.
 
@@ -868,7 +874,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `status` | `open` \| `paid` \| `void` |  |  |
 | `customer_name` | string |  |  |
 | `currency` | string |  |  |
-| `discount` | integer |  | Minor units taken off |
+| `discount` | integer |  | Minor units taken off. |
 | `total` | integer |  |  |
 | `redeemed_at` | string or null |  |  |
 
@@ -911,8 +917,8 @@ Returns `200` ok. Errors: `400`, `429`.
 | `latest_invoice` | object or null |  |  |
 | `customer_details` | object |  | With expand, and in webhooks. |
 | `previous_attributes` | object |  | In subscription.* change events: the old values of what changed. |
-| `past_due` | boolean |  | The latest invoice is open and past its due date |
-| `last_error` | string |  | Why the last invoice could not be issued |
+| `past_due` | boolean |  | The latest invoice is open and past its due date. |
+| `last_error` | string |  | Why the last invoice could not be issued. |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
 | `created_at` | string |  |  |
 | `canceled_at` | string or null |  |  |
@@ -940,7 +946,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `object` | string |  |  |
 | `customer` | string |  |  |
 | `active` | boolean |  |  |
-| `prefix` | string |  | First characters of the token |
+| `prefix` | string |  | First characters of the token. |
 | `token` | string |  | Shown once, on creation. |
 | `link` | string |  | The customer's permanent portal link, shown once. |
 | `short_link` | string |  | A short address for `link` when short links are on for the business; it expires after 7 days. Send `?short=false` to skip it. |
@@ -961,21 +967,23 @@ Returns `200` ok. Errors: `400`, `429`.
 | `external_id` | string |  |  |
 | `customer_id` | string |  |  |
 | `description` | string |  |  |
-| `metadata` | string |  | The free text you sent on create |
-| `bank_provider` | string |  | The method that settled it; empty until paid |
-| `bank_tx_id` | string |  | The bank's reference; empty until paid |
-| `receipt_no` | string |  | Set when it settles, e.g. RC-20261120-D2KWSH3Q |
+| `metadata` | string |  | The free text you sent on create. |
+| `bank_provider` | string |  | The method that settled it; empty until paid. |
+| `bank_tx_id` | string |  | The bank's reference; empty until paid. |
+| `receipt_no` | string |  | Set when it settles, e.g. RC-20261120-D2KWSH3Q. |
 | `receipt_url` | string |  | The hosted receipt page, with a PDF download, to pass on to your customer. Present once the payment succeeded. Anyone who has the link can view this receipt. |
 | `short_receipt_url` | string |  | A short address for `receipt_url`, when short links are on for the business. It can appear a moment after the payment settles, so it is not in the `payment_intent.succeeded` webhook; read it from the payment. |
-| `campaign_id` | string |  | The campaign a supporter paid through; omitted for other payments (experimental) |
-| `success_url` | string |  | As sent on create; omitted when unset |
-| `cancel_url` | string |  | As sent on create; omitted when unset |
+| `campaign_id` | string |  | The campaign a supporter paid through; omitted for other payments (experimental). |
+| `success_url` | string |  | As sent on create; omitted when unset. |
+| `cancel_url` | string |  | As sent on create; omitted when unset. |
 | `client_secret` | string |  |  |
 | `payment_link` | string |  |  |
-| `qr_string` | string |  | A validated KHQR (Bakong, ABA QR or ABA payment link), present on create when available |
-| `qr_method` | `bakong_khqr` \| `abapay_khqr` \| `aba_link` |  | The method `qr_string` is for |
+| `qr_string` | string |  | A validated KHQR (Bakong, ABA QR or ABA payment link), present on create when available. |
+| `qr_method` | `bakong_khqr` \| `abapay_khqr` \| `aba_link` |  | The method `qr_string` is for. |
 | `qr_expires_at` | string |  |  |
 | `qr_error` | string |  | On create, when `qr_method` was asked for but no QR could be had. The payment still works through `payment_link`. |
+| `reused` | boolean |  | On create, `true` when `external_id` was already used: this is that payment and nothing new was created. |
+| `warning` | string |  | On create, with `reused`: what happened, for a person to read. The wording can change. |
 | `created_at` | string |  |  |
 | `expires_at` | string |  |  |
 | `settled_at` | string or null |  |  |
@@ -984,9 +992,9 @@ Returns `200` ok. Errors: `400`, `429`.
 
 | Field | Type | Required | |
 | --- | --- | --- | --- |
-| `label` | string | yes |  |
-| `bps` | integer | yes | Share of the total in hundredths of a percent (2500 = 25%). |
-| `due_in_days` | integer |  |  |
+| `label` | string | yes | Up to 40 characters. |
+| `bps` | integer | yes | Share of the total in hundredths of a percent (2500 = 25%). 1 to 10,000. |
+| `due_in_days` | integer |  | 0 to 3,650. |
 
 ### Invoice
 
@@ -995,24 +1003,24 @@ Returns `200` ok. Errors: `400`, `429`.
 | `id` | string |  |  |
 | `object` | string |  |  |
 | `mode` | `test` \| `live` |  |  |
-| `number` | string |  | INV-000123, given when issued |
+| `number` | string |  | INV-000123, given when issued. |
 | `status` | `draft` \| `open` \| `paid` \| `void` |  |  |
 | `currency` | string |  |  |
-| `subtotal` | integer |  | Sum of the lines before discount and tax |
+| `subtotal` | integer |  | Sum of the lines before discount and tax. |
 | `discount_total` | integer |  |  |
-| `tax_total` | integer |  | All tax |
-| `total` | integer |  | subtotal - discount_total + exclusive tax |
-| `amount_paid` | integer |  | Paid so far |
+| `tax_total` | integer |  | All tax. |
+| `total` | integer |  | subtotal - discount_total + exclusive tax. |
+| `amount_paid` | integer |  | Paid so far. |
 | `amount_due` | integer |  | `total` minus `amount_paid`. |
 | `terms` | object[] |  | The payment schedule; empty when the invoice is paid in one payment. |
 | `tax_breakdown` | object[] |  |  |
 | `coupon` | object or null |  |  |
 | `discount` | object or null |  |  |
-| `tax_id` | string |  | The business's tax registration number |
-| `subscription` | string |  | The subscription this invoice bills |
-| `upgrade_of` | string |  | The subscription this invoice upgrades mid-period |
-| `period_start` | string or null |  | Start of the billed period |
-| `period_end` | string or null |  | End of the billed period (the next period starts here) |
+| `tax_id` | string |  | The business's tax registration number. |
+| `subscription` | string |  | The subscription this invoice bills. |
+| `upgrade_of` | string |  | The subscription this invoice upgrades mid-period. |
+| `period_start` | string or null |  | Start of the billed period. |
+| `period_end` | string or null |  | End of the billed period (the next period starts here). |
 | `lines` | object[] |  |  |
 | `memo` | string |  |  |
 | `metadata` | object |  | Up to 20 keys (`a-z 0-9 _ . -`, 40 characters); values are plain text up to 500 characters. |
@@ -1023,7 +1031,7 @@ Returns `200` ok. Errors: `400`, `429`.
 | `customer_phone` | string |  |  |
 | `customer_tax_id` | string |  |  |
 | `external_id` | string |  |  |
-| `hosted_invoice_url` | string |  | The payer's page; present once issued |
+| `hosted_invoice_url` | string |  | The payer's page; present once issued. |
 | `short_url` | string |  | A short address for `hosted_invoice_url`, when short links are on for the business. |
 | `short_preview_url` | string |  | A short address for `preview_url`; it expires with it. |
 | `preview_url` | string |  | A read-only page to check a draft before issuing it; present only on drafts and expires after 24 hours. It stays readable if the invoice is issued meanwhile, but never takes a payment. Anyone with the link can read the invoice, so share it only with people who may see it. |

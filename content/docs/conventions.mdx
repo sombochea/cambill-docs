@@ -11,6 +11,10 @@ Add `Idempotency-Key: <unique string>` to a POST you may retry. The same key and
 
 Customers, products, prices, invoices and subscriptions take `metadata`: up to 20 keys (`a-z`, `0-9`, `_`, `.`, `-`; 40 characters) with plain-text values up to 500 characters, returned exactly as sent. Use it for your own ids and notes.
 
+## Field limits
+
+The [API reference](/docs/api-reference) lists each field's length and allowed characters. Lengths count characters, not bytes, so Khmer text gets the full limit. Spaces around an `external_id` are removed. A value that breaks a limit is a `400` whose `detail` names the field.
+
 ## Pagination
 
 Lists answer `{ data, total, page, limit }`. Send `page` and `limit` (up to 100). Most lists take `q`, a prefix search, and exact filters such as `external_id`.

@@ -211,7 +211,7 @@ Pass `endpoint` (your route) and `body` in place of `intent` and `secret`. The c
 | `confirmClose` | `false` turns off the "Leave this payment?" question the payer sees when closing a dialog layout. It is never asked once the payment succeeded or expired, nor when your code calls `handle.close()`. |
 | `onReady` | The frame has loaded. |
 | `onSuccess({ id, status, returnUrl })` | The customer paid. A hint: confirm on your server. `returnUrl` is where the widget is about to go, or `null`. |
-| `onExpired({ id, returnUrl })` | The QR or payment expired. Create a new payment. |
+| `onExpired({ id, returnUrl })` | The QR or payment expired. Create it again with [`reissue: true`](/docs/payments#reissue-an-expired-payment). |
 | `onError({ code, message })` | The checkout reported an error. |
 | `onClose` | The modal was closed. Closing never redirects. |
 

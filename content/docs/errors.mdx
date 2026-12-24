@@ -28,7 +28,7 @@ try {
 | `401` | Unknown or missing key. | Check the key and the mode. |
 | `403` | Not allowed: a feature is off, or the business is not verified. | Read `title`. |
 | `404` | Not found, or it belongs to another business or mode. | Check the id and the key's mode. |
-| `409` | A conflict: a used `external_id`, an invoice that cannot change. | Read `detail`. |
+| `409` | A conflict: a used `external_id`, an expired payment, an invoice that cannot change. | Read `detail`. |
 | `422` | Understood but refused: a reused idempotency key, a limit. | Read `detail`. |
 | `429` | Too many requests. | Wait `Retry-After`. |
 | `5xx` | Our side. | Retry with the same `Idempotency-Key`. |

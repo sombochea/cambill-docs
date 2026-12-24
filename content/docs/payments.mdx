@@ -21,7 +21,7 @@ curl -X POST https://cambill.cubis.tech/v1/payment-intents -H "X-API-Key: $CAMBI
 const intent = await cambill.paymentIntents.create({
   amount: 1050, // $10.50
   currency: "USD",
-  external_id: "order_1001", // your id; creating twice returns the same intent
+  external_id: "order_1001", // your own reference
   description: "Order 1001",
 })
 ```
@@ -33,7 +33,7 @@ const intent = await cambill.paymentIntents.create({
 intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
 	Amount:      1050, // $10.50
 	Currency:    cambill.CurrencyUSD,
-	ExternalID:  "order_1001", // your id; creating twice returns the same intent
+	ExternalID:  "order_1001", // your own reference
 	Description: "Order 1001",
 })
 ```
@@ -43,7 +43,7 @@ intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
 
 ```rust
 let intent = client.payment_intents().create(&PaymentIntentInput {
-    external_id: Some("order_1001".into()), // your id; creating twice returns the same intent
+    external_id: Some("order_1001".into()), // your own reference
     description: Some("Order 1001".into()),
     ..PaymentIntentInput::new(1050, Currency::Usd) // $10.50
 }).await?;
@@ -64,7 +64,7 @@ You get back:
 
 ## Get a QR on create
 
-By default the response carries the Bakong QR, when that connector is on. To show an ABA QR instead, name it in `qr_method`: `bakong_khqr`, `abapay_khqr` (ABA QR) or `aba_link` (your ABA payment link). The server asks the bank first, so the call takes a moment longer.
+The response carries the Bakong QR when that connector is on. For another one, set `qr_method`: `bakong_khqr`, `abapay_khqr` (ABA QR) or `aba_link` (your ABA payment link). ABA QRs come from the bank, so the call takes a moment longer.
 
 <Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
 <Tab value="curl">
@@ -107,11 +107,11 @@ let intent = client.payment_intents().create(&PaymentIntentInput {
 </Tab>
 </Tabs>
 
-If the method is off or the bank doesn't answer, the payment is created with `qr_error` and no `qr_string`. Send the customer to `payment_link` instead. An unknown `qr_method` is a `400`.
+If the method is off or the bank doesn't answer, you get `qr_error` instead of `qr_string`. The payment still works through `payment_link`.
 
 ABA payment links have no sandbox: even with a test key, a paid `aba_link` QR moves real money.
 
-To set one up, open ABA Mobile → ABA Merchant → Accept Payment, pick KHR or USD, tap the link icon and copy it (the first time, ABA asks you to accept its terms). Paste it under Connectors → ABA payment link, or paste it into a chat with the CamBill MCP connector (`connect_aba_payment_link`). A link takes one currency: make one for each. Personal merchants see this method first.
+To set one up, open ABA Mobile → ABA Merchant → Accept Payment, pick KHR or USD, tap the link icon and copy it. Paste it under Connectors → ABA payment link. A link takes one currency, so make one for each.
 
 ## Know it is paid
 
@@ -121,7 +121,7 @@ Handle the `payment_intent.succeeded` [webhook](/docs/webhooks). To read the sta
 curl https://cambill.cubis.tech/v1/payment-intents/pi_test_… -H "X-API-Key: $CAMBILL_API_KEY"
 ```
 
-For polling, `GET /v1/payment-intents/{id}/status` returns only `{ id, status }`. It is one indexed read with its own budget (600 a minute per business; other reads share 100), and it does not ask the bank, so keep the webhook as your source of truth. With the SDKs: `cambill.paymentIntents.status(id)` (Node), `client.PaymentIntents.Status(ctx, id)` (Go), `client.payment_intents().status(id)` (Rust).
+For polling, `GET /v1/payment-intents/{id}/status` returns only `{ id, status }`. You can call it 600 times a minute (other requests share 100). It does not ask the bank, so keep the webhook as your source of truth. With the SDKs: `cambill.paymentIntents.status(id)` (Node), `client.PaymentIntents.Status(ctx, id)` (Go), `client.payment_intents().status(id)` (Rust).
 
 ## Send the receipt
 
@@ -166,6 +166,67 @@ if (intent.status === "succeeded" && intent.external_id === "order_1001") fulfil
 
 Don't want a redirect? Open the checkout inside your own page with the [checkout widget](/docs/widget). On Next.js, Remix or TanStack Start, [Frameworks](/docs/frameworks) sets up the route and the component for you.
 
-## Idempotent on `external_id`
+## Reusing an `external_id`
 
-Creating a payment with an `external_id` you already used returns the original. Using it with a different amount or currency is `409`. So retries are safe without an `Idempotency-Key`.
+`external_id` is your own reference, such as an order number: plain text, up to 30 characters. Only one payment can hold it at a time, so a retry never makes a second one. What you get depends on the payment that has it:
+
+| That payment is | You get |
+| --- | --- |
+| Open or paid | The same payment, with `reused: true` and a `warning`. |
+| Open or paid, but you sent another amount or currency | `409 Idempotency Conflict` |
+| Expired | `409 Payment Expired`, unless you send `reissue: true` |
+
+### Reissue an expired payment
+
+Send `reissue: true` to create a new payment with the same `external_id`:
+
+<Tabs items={["curl", "Node", "Go", "Rust"]} groupId="lang" persist>
+<Tab value="curl">
+
+```bash
+curl -X POST https://cambill.cubis.tech/v1/payment-intents -H "X-API-Key: $CAMBILL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1050,"currency":"USD","external_id":"order_1001","reissue":true}'
+```
+
+</Tab>
+<Tab value="Node">
+
+```ts
+const intent = await cambill.paymentIntents.create({
+  amount: 1050,
+  currency: "USD",
+  external_id: "order_1001",
+  reissue: true,
+})
+```
+
+</Tab>
+<Tab value="Go">
+
+```go
+intent, err := client.PaymentIntents.Create(ctx, cambill.PaymentIntentInput{
+	Amount: 1050, Currency: cambill.CurrencyUSD, ExternalID: "order_1001", Reissue: true,
+})
+```
+
+</Tab>
+<Tab value="Rust">
+
+```rust
+let intent = client.payment_intents().create(&PaymentIntentInput {
+    external_id: Some("order_1001".into()),
+    reissue: Some(true),
+    ..PaymentIntentInput::new(1050, Currency::Usd)
+}).await?;
+```
+
+</Tab>
+</Tabs>
+
+- The new payment has its own `id` and link, and can have a different amount. The old link stays closed.
+- An open or paid payment is never replaced, so you can send `reissue: true` on every create.
+- Both payments share the `external_id`. In webhooks, compare `data.id` to tell them apart.
+- If the bank confirms the old payment late, it succeeds and the new one closes.
+
+In the dashboard, open the expired payment and press **Reissue payment**.

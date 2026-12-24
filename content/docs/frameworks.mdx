@@ -181,7 +181,7 @@ That's the whole integration. Open the page and press **Simulate payment** on th
 - Answers `POST` only, with `{ id, client_secret }` and nothing else from the payment.
 - Return `null` from `create` to answer `404` (an unknown order, say), or throw a `Response` to answer with it.
 - An API refusal keeps its status and title, like `400 Return URL Not Allowed`. Any other failure is a plain `500` with no detail, and is logged on your server.
-- Set `external_id`, and opening the checkout twice for one order returns the same payment, not a second one.
+- Set `external_id`, and opening the checkout twice for one order returns the same payment, not a second one. Add `reissue: true` so an order whose payment expired gets a new one.
 
 **`webhook(handlers)`**
 

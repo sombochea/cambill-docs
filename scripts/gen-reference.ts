@@ -37,6 +37,24 @@ const typeOf = (s: Json | undefined): string => {
   if (r.type === "array") return `${typeOf(r.items)}[]`
   return r.type ?? (r.oneOf ? "object or null" : "object")
 }
+const PATTERNS: Record<string, string> = {
+  "^[A-Z0-9_-]{3,32}$": "3 to 32 characters.",
+}
+// What the server accepts, read from the schema so it cannot drift from it.
+const limits = (s: Json): string => {
+  const n = (v: number) => v.toLocaleString("en-US")
+  const range = (min: number | undefined, max: number | undefined, unit = "") =>
+    min !== undefined && max !== undefined ? `${n(min)} to ${n(max)}${unit}.` : max !== undefined ? `Up to ${n(max)}${unit}.` : min !== undefined ? `At least ${n(min)}${unit}.` : ""
+  return [
+    PATTERNS[s.pattern] ?? range(s.minLength, s.maxLength, " characters"),
+    range(s.minimum, s.maximum),
+    range(s.minItems, s.maxItems, " items"),
+    s.default !== undefined ? `Default \`${s.default}\`.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+const sentence = (s: string) => (s && !/[.!?:]$/.test(s) ? `${s}.` : s)
 const cell = (s: unknown) => String(s ?? "").replace(/\n+/g, " ").replace(/\|/g, "\\|").trim()
 
 function fields(schema: Json | undefined): string {
@@ -46,7 +64,7 @@ function fields(schema: Json | undefined): string {
   const required = new Set<string>(r?.required ?? [])
   const rows = Object.entries(props).map(([name, p]) => {
     const d = ref(p as Json) ?? {}
-    return `| \`${name}\` | ${typeOf(p as Json)} | ${required.has(name) ? "yes" : ""} | ${cell((p as Json).description ?? d.description)} |`
+    return `| \`${name}\` | ${typeOf(p as Json)} | ${required.has(name) ? "yes" : ""} | ${cell(`${sentence(cell((p as Json).description ?? d.description))} ${limits(d)}`)} |`
   })
   return `| Field | Type | Required | |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n`
 }
@@ -65,7 +83,7 @@ for (const tag of spec.tags as { name: string }[]) {
       const params = ((op.parameters as Json[]) ?? []).map((p) => ref(p)!).filter((p) => p.in !== "header")
       if (params.length) {
         out.push("| Parameter | In | Type | |\n| --- | --- | --- | --- |")
-        for (const p of params) out.push(`| \`${p.name}\` | ${p.in} | ${typeOf(p.schema)} | ${cell(p.description)} |`)
+        for (const p of params) out.push(`| \`${p.name}\` | ${p.in} | ${typeOf(p.schema)} | ${cell(`${sentence(cell(p.description))} ${limits(ref(p.schema) ?? {})}`)} |`)
         out.push("")
       }
       const body = op.requestBody?.content?.["application/json"]?.schema

@@ -96,7 +96,7 @@ A failure throws `CamBillError` with `status`, `title`, `traceId` and `retryable
 
 ## Good to know
 
-- **Expiry.** A payment's `qr_string` expires after 5 minutes (`qr_expires_at`). The card does not show this: show your own timer, and create the payment again with the same `external_id` for a new code.
+- **Expiry.** A payment's `qr_string` expires after 5 minutes (`qr_expires_at`). The card does not show this: show your own timer, and create the payment again with the same `external_id` for a new code. Once the payment itself has expired, add [`reissue: true`](/docs/payments#reissue-an-expired-payment).
 - **Privacy.** The payload travels in the URL. CamBill's card route does not log or store it, but proxy and browser logs along the way may record URLs. A KHQR holds the receiving account and the amount.
 - **Caching.** The same payload always draws the same card, and answers may be cached for a day.
 - **Content Security Policy.** If your page has one, allow `https://cambill.cubis.tech` in `img-src`.
