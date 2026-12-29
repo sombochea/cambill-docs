@@ -9,7 +9,7 @@ Every business has two modes. **The key decides the mode**: `khpay_test_…` alw
 
 ## Keys
 
-A key is a secret. Send it in the `X-API-Key` header, from your server only. Rotate it in the dashboard; the old key stops working at once. A request with an unknown key answers `401`.
+A key is a secret. Send it in the `X-API-Key` header, from your server only. Rotate it in the dashboard; the old key stops working at once. The test and live keys are rotated separately, each in its own mode. A request with an unknown key answers `401`.
 
 ## Amounts and times
 

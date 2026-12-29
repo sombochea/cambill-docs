@@ -73,7 +73,8 @@ Every write takes an `idempotency_key`: retry with the same key and the record i
 
 ## Limits and safety
 
-- A connection lasts until you disconnect it. Access tokens last one hour. A refresh token used again more than a minute later ends the connection.
+- Connecting in live mode asks for your password, and a code if you use an authenticator app.
+- A connection lasts until you disconnect it or change your password. Access tokens last one hour. A refresh token used again more than a minute later ends the connection.
 - 120 requests a minute per connection.
 - Every request re-checks the connection, the owner and the `mcp` feature.
 - Request logs keep the method and tool name only, never arguments or results.

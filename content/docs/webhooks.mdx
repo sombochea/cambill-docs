@@ -23,6 +23,7 @@ Every event has the same envelope: `id` (unique, use it to ignore a repeat), `ty
 | `invoice.paid` | An invoice was paid (`paid_after_void` is true if you had just voided it). | the invoice |
 | `invoice.installment_paid` | One installment of an invoice's payment terms was paid. The invoice stays open until the last. | the invoice, plus `installment` `{ payment_intent_id, installment, of, amount, amount_paid }` |
 | `invoice.overpaid` | A second payment arrived for an invoice already paid (an older checkout finished late). The invoice stays paid; refund this payment. | the invoice, plus `overpayment` `{ payment_intent_id, amount, currency }` |
+| `invoice.payment_mismatch` | A payment arrived that the invoice could not take: an older checkout finished after its installment was paid, or after a coupon changed the total. The invoice does not change; refund this payment. | the invoice, plus `mismatch` `{ payment_intent_id, amount, currency }` |
 | `invoice.updated` | An issued invoice changed: a coupon was applied. | the invoice |
 | `invoice.voided` | An issued invoice was voided. | the invoice |
 | `customer.created`, `customer.updated` | A customer changed. | the customer |
@@ -125,6 +126,7 @@ A timestamp more than 5 minutes old is refused, so a captured request cannot be 
 
 ## Handling them well
 
-- Answer `2xx` quickly and do the work after. Anything else is retried.
+- Answer `2xx` quickly and do the work after. Anything else is retried after 30 seconds, 2, 10 and 30 minutes, then 2, 6, 12 and 24 hours.
+- `payment_intent.succeeded` can follow `payment_intent.expired`: a customer may pay a QR in its last moments. Treat it as paid.
 - Events can arrive more than once and out of order: make your handler idempotent (use the event `id` or the object's `status`).
 - Treat an event as a hint if you must be certain: `retrieve` the object and trust that.
